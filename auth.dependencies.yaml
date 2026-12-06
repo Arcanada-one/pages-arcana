@@ -1,0 +1,32 @@
+# auth.dependencies.yaml — Auth Arcana dependency declaration for Pages Arcana.
+# Design-time declaration until live Auth Arcana client enrollment is validated.
+service: pages-arcana
+profile: free-publishing-rp
+identity_provider: auth-arcana
+issuer: "https://auth.arcanada.ai"
+jwks_uri: "https://auth.arcanada.ai/.well-known/jwks.json"
+auth_arcana_min_version: "0.5.0"
+last_validated: null
+authorization_model: scoped-jwt-and-entitlement-without-staff-privileges
+
+scopes_consumed:
+  user_delegated:
+    - "pages:read"    # List and inspect caller's own pages and private previews
+    - "pages:write"   # Create, update, delete own pages and bounded raster assets
+    - "pages:share"   # Toggle private/unlisted sharing and revoke opaque links
+  service_ops:
+    - "pages:ops.read"  # Dedicated M2M operator scope for pilot/service metrics (never granted to ordinary users)
+
+requires:
+  - oidc-jwks-eddsa-rs256-verification
+  - opaque-pat-introspection-support
+  - strict-sub-isolation-no-local-user-table
+  - zero-staff-privileges-for-ordinary-users
+  - scoped-external-agent-delegation-via-custodium
+
+ports:
+  - 3810 # Control and publishing API (loopback only behind reverse proxy)
+  - 3811 # Isolated renderer and viewer origin (loopback only behind separate reverse proxy origin)
+
+current_aal: NOT_MEASURED
+target_aal: AAL-2

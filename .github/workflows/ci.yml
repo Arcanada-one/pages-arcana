@@ -1,0 +1,46 @@
+name: CI and Main-Only Verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-arcana-main
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Typecheck, Test, Hygiene & Build
+    runs-on: [self-hosted, Linux, X64, ci-general]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        run: |
+          set -euo pipefail
+          corepack enable || corepack enable --install-directory "$HOME/.corepack-bin"
+          if [ -d "$HOME/.corepack-bin" ]; then
+            echo "$HOME/.corepack-bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Public-surface hygiene check
+        run: pnpm check:hygiene
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Focused test suite
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: High-severity dependency audit
+        run: pnpm audit --audit-level=high

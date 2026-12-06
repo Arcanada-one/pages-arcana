@@ -1,0 +1,143 @@
+{
+  "schema": "ProjectSelfReport/v1",
+  "project": "pages-arcana",
+  "canon_revision": "r1",
+  "generated_at": "2026-12-06T04:22:00Z",
+  "commit": "0000000000000000000000000000000000000000",
+  "status": "building",
+  "autonomy": {
+    "target_level": "AAL-2",
+    "demonstrated_level": "NOT_MEASURED",
+    "authorized_level_cap": "AAL-2",
+    "certificate": null,
+    "certificate_expires_at": null
+  },
+  "goals": [
+    {
+      "id": "G1",
+      "statement": "Deliver zero-JS isolated rendering with 100% revocation enforcement on pages, media, and cache",
+      "metric": "revocation_enforcement_rate",
+      "target": "100%",
+      "horizon": "2026-Q4",
+      "progress": "NOT_MEASURED"
+    },
+    {
+      "id": "G2",
+      "statement": "Complete internal pilot with synthetic artifacts covering all four archetypes, scopes, and abuse quotas",
+      "metric": "pilot_scenarios_passed",
+      "target": "100%",
+      "horizon": "2026-Q4",
+      "progress": "NOT_MEASURED"
+    },
+    {
+      "id": "G3",
+      "statement": "Maintain strict Auth Arcana scope isolation with zero privilege escalation defects",
+      "metric": "security_alerts",
+      "target": 0,
+      "horizon": "2026-Q4",
+      "progress": "NOT_MEASURED"
+    },
+    {
+      "id": "G4",
+      "statement": "Expose validated Custodium MCP tools and agent authoring guidance for external agents",
+      "metric": "mcp_tool_conformance",
+      "target": "100%",
+      "horizon": "2026-Q4",
+      "progress": "NOT_MEASURED"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "revocation_enforcement_rate",
+      "group": "outcome",
+      "unit": "%",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Bootstrap commit before implementation",
+      "source": "Automated revocation test suite",
+      "measured_at": null,
+      "target": "100%"
+    },
+    {
+      "id": "pilot_scenarios_passed",
+      "group": "outcome",
+      "unit": "%",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Internal pilot not yet executed",
+      "source": "Internal pilot harness",
+      "measured_at": null,
+      "target": "100%"
+    },
+    {
+      "id": "deployment_frequency",
+      "group": "delivery",
+      "unit": "count/week",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Not yet deployed to production",
+      "source": "GitHub Actions API",
+      "measured_at": null,
+      "target": ">= 1"
+    },
+    {
+      "id": "availability",
+      "group": "reliability",
+      "unit": "%",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Not yet deployed to production",
+      "source": "Production uptime monitor",
+      "measured_at": null,
+      "target": ">= 99.5%"
+    },
+    {
+      "id": "tests_on_main",
+      "group": "quality",
+      "unit": "pass/fail",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Initial bootstrap before test suite run",
+      "source": "CI on main",
+      "measured_at": null,
+      "target": "pass"
+    },
+    {
+      "id": "autonomy_share",
+      "group": "autonomy",
+      "unit": "%",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Initial bootstrap commit",
+      "source": "Delivery audit",
+      "measured_at": null,
+      "target": ">= 80%"
+    },
+    {
+      "id": "monthly_cost",
+      "group": "cost",
+      "unit": "USD/month",
+      "value": null,
+      "verdict": "NOT_MEASURED",
+      "reason": "Pilot not yet hosted externally",
+      "source": "Infrastructure billing",
+      "measured_at": null,
+      "target": 0
+    }
+  ],
+  "incidents": [],
+  "not_measured": [
+    "revocation_enforcement_rate",
+    "pilot_scenarios_passed",
+    "deployment_frequency",
+    "availability",
+    "tests_on_main",
+    "autonomy_share",
+    "monthly_cost",
+    "demonstrated_level"
+  ],
+  "links": {
+    "canon": "https://github.com/Arcanada-one/pages-arcana/blob/main/PROJECT-CANON.md",
+    "human_report": "https://github.com/Arcanada-one/pages-arcana/blob/main/reports/SELF-REPORT.md"
+  }
+}

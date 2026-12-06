@@ -1,0 +1,34 @@
+{
+  "name": "@arcanada/pages-arcana",
+  "version": "0.1.0",
+  "description": "Standalone HTML/CSS artifact publishing and isolated rendering service for Arcanada",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dev:api": "tsx src/api/main.ts",
+    "dev:renderer": "tsx src/renderer/main.ts",
+    "dev:both": "tsx src/server.ts",
+    "mcp": "tsx mcp/server.ts",
+    "pilot": "tsx scripts/pilot/run-internal-pilot.ts",
+    "check:hygiene": "node scripts/check-hygiene.mjs"
+  },
+  "dependencies": {
+    "css-tree": "^3.2.1",
+    "fastify": "^5.12.8",
+    "jose": "^6.3.0",
+    "parse5": "^8.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

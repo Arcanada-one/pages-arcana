@@ -1,0 +1,42 @@
+services:
+  pages-api:
+    build: .
+    command: ["node", "dist/api/main.js"]
+    environment:
+      NODE_ENV: production
+      API_HOST: "0.0.0.0"
+      API_PORT: "3810"
+      RENDERER_ORIGIN: "${RENDERER_ORIGIN:-http://127.0.0.1:3811}"
+      API_ORIGIN: "${API_ORIGIN:-http://127.0.0.1:3810}"
+      DATA_DIR: "/var/lib/pages-arcana"
+      AUTH_ISSUER: "${AUTH_ISSUER:-https://auth.arcanada.ai}"
+      AUTH_JWKS_URI: "${AUTH_JWKS_URI:-https://auth.arcanada.ai/.well-known/jwks.json}"
+      AUTH_AUDIENCE: "${AUTH_AUDIENCE:-pages-arcana}"
+      PUBLIC_BETA_UPLOADS_ENABLED: "${PUBLIC_BETA_UPLOADS_ENABLED:-false}"
+    ports:
+      - "127.0.0.1:3810:3810"
+    volumes:
+      - pages_data:/var/lib/pages-arcana
+    restart: unless-stopped
+
+  pages-renderer:
+    build: .
+    command: ["node", "dist/renderer/main.js"]
+    environment:
+      NODE_ENV: production
+      RENDERER_HOST: "0.0.0.0"
+      RENDERER_PORT: "3811"
+      RENDERER_ORIGIN: "${RENDERER_ORIGIN:-http://127.0.0.1:3811}"
+      API_ORIGIN: "${API_ORIGIN:-http://127.0.0.1:3810}"
+      DATA_DIR: "/var/lib/pages-arcana"
+      AUTH_ISSUER: "${AUTH_ISSUER:-https://auth.arcanada.ai}"
+      AUTH_JWKS_URI: "${AUTH_JWKS_URI:-https://auth.arcanada.ai/.well-known/jwks.json}"
+      AUTH_AUDIENCE: "${AUTH_AUDIENCE:-pages-arcana}"
+    ports:
+      - "127.0.0.1:3811:3811"
+    volumes:
+      - pages_data:/var/lib/pages-arcana
+    restart: unless-stopped
+
+volumes:
+  pages_data:
