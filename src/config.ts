@@ -1,0 +1,98 @@
+import { z } from "zod";
+
+const ConfigSchema = z.object({
+  apiHost: z.string().default("127.0.0.1"),
+  apiPort: z.coerce.number().int().min(1).max(65535).default(3810),
+  rendererHost: z.string().default("127.0.0.1"),
+  rendererPort: z.coerce.number().int().min(1).max(65535).default(3811),
+  apiOrigin: z.string().url().default("http://127.0.0.1:3810"),
+  rendererOrigin: z.string().url().default("http://127.0.0.1:3811"),
+  dataDir: z.string().default("./data"),
+
+  // Auth Arcana integration
+  authIssuer: z.string().url().default("https://auth.arcanada.ai"),
+  authJwksUri: z.string().url().default("https://auth.arcanada.ai/.well-known/jwks.json"),
+  authAudience: z.string().min(1).default("pages-arcana"),
+  authIntrospectionUrl: z.string().optional().default(""),
+  authIntrospectionClientId: z.string().optional().default(""),
+  authIntrospectionClientSecret: z.string().optional().default(""),
+
+  // Feature gate: external public uploads disabled by default until PA-07/PA-08 admission
+  publicBetaUploadsEnabled: z.boolean().default(false),
+  pilotAllowedSubjects: z.array(z.string()).default([]),
+
+  // Pilot default quotas (defaults to validate, not measured capacity)
+  maxHtmlBytes: z.coerce.number().int().positive().default(131072), // 128 KiB
+  maxCssBytes: z.coerce.number().int().positive().default(65536), // 64 KiB
+  maxAssetsPerPage: z.coerce.number().int().positive().default(8),
+  maxAssetsTotalBytes: z.coerce.number().int().positive().default(2097152), // 2 MiB
+  maxActivePagesPerAccount: z.coerce.number().int().positive().default(20),
+  defaultTtlDays: z.coerce.number().int().min(1).max(30).default(7),
+  maxTtlDays: z.coerce.number().int().min(1).max(365).default(30),
+
+  // Abuse rate limits (per account per 60s window)
+  rateLimitWritesPerMin: z.coerce.number().int().positive().default(30),
+  rateLimitUploadsPerMin: z.coerce.number().int().positive().default(30),
+
+  // Optional edge/CDN cache purge webhook on revocation
+  cachePurgeHookUrl: z.string().optional().default(""),
+
+  // Render cache settings
+  renderCacheMaxEntries: z.coerce.number().int().positive().default(500)
+});
+
+export type AppConfig = z.infer<typeof ConfigSchema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const rawPilot = (env.PILOT_ALLOWED_SUBJECTS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const parsed = ConfigSchema.parse({
+    apiHost: env.API_HOST,
+    apiPort: env.API_PORT,
+    rendererHost: env.RENDERER_HOST,
+    rendererPort: env.RENDERER_PORT,
+    apiOrigin: env.API_ORIGIN,
+    rendererOrigin: env.RENDERER_ORIGIN,
+    dataDir: env.DATA_DIR,
+    authIssuer: env.AUTH_ISSUER,
+    authJwksUri: env.AUTH_JWKS_URI,
+    authAudience: env.AUTH_AUDIENCE,
+    authIntrospectionUrl: env.AUTH_INTROSPECTION_URL,
+    authIntrospectionClientId: env.AUTH_INTROSPECTION_CLIENT_ID,
+    authIntrospectionClientSecret: env.AUTH_INTROSPECTION_CLIENT_SECRET,
+    publicBetaUploadsEnabled: env.PUBLIC_BETA_UPLOADS_ENABLED === "true",
+    pilotAllowedSubjects: rawPilot,
+    maxHtmlBytes: env.MAX_HTML_BYTES,
+    maxCssBytes: env.MAX_CSS_BYTES,
+    maxAssetsPerPage: env.MAX_ASSETS_PER_PAGE,
+    maxAssetsTotalBytes: env.MAX_ASSETS_TOTAL_BYTES,
+    maxActivePagesPerAccount: env.MAX_ACTIVE_PAGES_PER_ACCOUNT,
+    defaultTtlDays: env.DEFAULT_TTL_DAYS,
+    maxTtlDays: env.MAX_TTL_DAYS,
+    rateLimitWritesPerMin: env.RATE_LIMIT_WRITES_PER_MIN,
+    rateLimitUploadsPerMin: env.RATE_LIMIT_UPLOADS_PER_MIN,
+    cachePurgeHookUrl: env.CACHE_PURGE_HOOK_URL,
+    renderCacheMaxEntries: env.RENDER_CACHE_MAX_ENTRIES
+  });
+
+  // Security invariant: renderer MUST run on a separate origin from API and Auth Arcana
+  const apiUrl = new URL(parsed.apiOrigin);
+  const rendererUrl = new URL(parsed.rendererOrigin);
+  const authUrl = new URL(parsed.authIssuer);
+
+  if (rendererUrl.origin === apiUrl.origin) {
+    throw new Error(
+      `Security invariant violation: RENDERER_ORIGIN (${rendererUrl.origin}) MUST differ from API_ORIGIN (${apiUrl.origin})`
+    );
+  }
+  if (rendererUrl.origin === authUrl.origin) {
+    throw new Error(
+      `Security invariant violation: RENDERER_ORIGIN (${rendererUrl.origin}) MUST differ from AUTH_ISSUER (${authUrl.origin})`
+    );
+  }
+
+  return parsed;
+}
