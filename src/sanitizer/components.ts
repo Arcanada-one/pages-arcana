@@ -58,7 +58,13 @@ th { background: var(--pa-surface); font-weight: 600; }
 .pa-badge-success { background: #dcfce7; color: #166534; }
 .pa-badge-warning { background: #fef3c7; color: #92400e; }
 .pa-badge-danger { background: #fee2e2; color: #991b1b; }
-.pa-footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--pa-border); font-size: 12px; color: var(--pa-muted); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pa-footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--pa-border); font-size: 12px; color: var(--pa-muted); display: flex; flex-direction: column; gap: 10px; }
+.pa-footer-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pa-notice { background: #fff7ed; border: 1px solid #fdba74; border-left: 4px solid #c2410c; border-radius: 6px; padding: 10px 12px; color: #7c2d12; font-size: 12px; line-height: 1.5; }
+.pa-notice p { margin: 0 0 6px; }
+.pa-notice p:last-child { margin-bottom: 0; }
+.pa-decline-link { display: inline-block; margin-top: 4px; padding: 4px 10px; border-radius: 5px; background: #991b1b; color: #ffffff !important; text-decoration: none; font-weight: 600; font-size: 12px; }
+.pa-decline-link:hover { background: #7f1d1d; text-decoration: none; }
 `.trim();
 
 export function escapeHtml(input: string): string {

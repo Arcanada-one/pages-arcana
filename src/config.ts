@@ -39,7 +39,18 @@ const ConfigSchema = z.object({
   cachePurgeHookAuthToken: z.string().optional().default(""),
 
   // Render cache settings
-  renderCacheMaxEntries: z.coerce.number().int().positive().default(500)
+  renderCacheMaxEntries: z.coerce.number().int().positive().default(500),
+
+  // Analytics (GA4), Search Console, and Decline redirect
+  ga4MeasurementId: z
+    .string()
+    .trim()
+    .regex(/^$|^G-[A-Z0-9]{6,20}$/i, "GA4_MEASUREMENT_ID must match G-XXXXXXXXXX")
+    .default(""),
+  ga4ApiSecret: z.string().trim().default(""),
+  ga4MpEndpoint: z.string().url().default("https://www.google-analytics.com/mp/collect"),
+  gscVerificationToken: z.string().trim().default(""),
+  declineRedirectUrl: z.string().url().default("https://arcanada.ai")
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;
@@ -77,7 +88,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     rateLimitUploadsPerMin: env.RATE_LIMIT_UPLOADS_PER_MIN,
     cachePurgeHookUrl: env.CACHE_PURGE_HOOK_URL,
     cachePurgeHookAuthToken: env.CACHE_PURGE_HOOK_AUTH_TOKEN,
-    renderCacheMaxEntries: env.RENDER_CACHE_MAX_ENTRIES
+    renderCacheMaxEntries: env.RENDER_CACHE_MAX_ENTRIES,
+    ga4MeasurementId: env.GA4_MEASUREMENT_ID,
+    ga4ApiSecret: env.GA4_API_SECRET,
+    ga4MpEndpoint: env.GA4_MP_ENDPOINT,
+    gscVerificationToken: env.GSC_VERIFICATION_TOKEN,
+    declineRedirectUrl: env.DECLINE_REDIRECT_URL
   });
 
   // Security invariant: renderer MUST run on a separate origin from API and Auth Arcana

@@ -17,6 +17,7 @@ import {
 } from "../storage/raster.js";
 import { SlidingWindowRateLimiter } from "../storage/rate-limiter.js";
 import { PilotMetrics } from "../storage/metrics.js";
+import { escapeHtml } from "../sanitizer/components.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
 
 export interface CachePurgeNotifier {
@@ -162,21 +163,36 @@ function buildLandingStubHtml(config: AppConfig): string {
   const betaBadge = config.publicBetaUploadsEnabled
     ? "Free Beta"
     : "In Development — Internal Pilot";
+  const ga4Tag = config.ga4MeasurementId
+    ? `  <script async src="https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(config.ga4MeasurementId)}"></script>\n  <script defer src="/ga-init.js"></script>\n`
+    : "";
+  const gscMeta = config.gscVerificationToken
+    ? `  <meta name="google-site-verification" content="${escapeHtml(config.gscVerificationToken)}">\n`
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pages Arcana — Isolated HTML/CSS Artifact Publishing</title>
+  <meta name="description" content="Pages Arcana — isolated HTML/CSS artifact publishing and rendering service by Arcanada.">
+${gscMeta}${ga4Tag}  <title>Pages Arcana — Isolated HTML/CSS Artifact Publishing</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; padding: 24px; }
-    main { max-width: 720px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    main { max-width: 760px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
     .badge { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: #1d4ed8; color: #eff6ff; margin-bottom: 16px; }
     h1 { margin: 0 0 12px; font-size: 28px; color: #f8fafc; }
-    p { line-height: 1.6; color: #cbd5e1; margin: 0 0 16px; }
+    h2 { margin: 0 0 10px; font-size: 16px; color: #fed7aa; }
+    p { line-height: 1.6; color: #cbd5e1; margin: 0 0 14px; }
     ul { margin: 0 0 20px; padding-left: 20px; color: #cbd5e1; line-height: 1.7; }
-    .meta { font-size: 13px; color: #94a3b8; border-top: 1px solid #334155; padding-top: 16px; }
+    .disclosure { margin: 22px 0; padding: 18px 20px; border-radius: 10px; background: #2c1810; border: 1px solid #9a3412; border-left: 4px solid #f97316; }
+    .disclosure p { font-size: 14px; color: #ffedd5; margin: 0 0 10px; }
+    .disclosure hr { border: 0; border-top: 1px solid #7c2d12; margin: 12px 0; }
+    .disclosure-actions { margin-top: 14px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .btn-decline { display: inline-block; padding: 10px 16px; border-radius: 8px; background: #dc2626; color: #ffffff !important; font-weight: 600; font-size: 14px; text-decoration: none; }
+    .btn-decline:hover { background: #b91c1c; text-decoration: none; }
+    footer.meta { font-size: 13px; color: #94a3b8; border-top: 1px solid #334155; padding-top: 16px; margin-top: 20px; }
+    footer.meta p { font-size: 12px; color: #94a3b8; margin: 0 0 8px; }
     a { color: #93c5fd; text-decoration: none; }
     a:hover { text-decoration: underline; }
   </style>
@@ -192,11 +208,26 @@ function buildLandingStubHtml(config: AppConfig): string {
       <li>Private by default with opaque, immediately revocable unlisted links</li>
       <li>Dedicated renderer origin isolated from Auth Arcana and administrative sessions</li>
     </ul>
-    <p class="meta">
-      Status: <strong>${betaBadge}</strong> &middot; Public external uploads remain disabled until internal pilot verification is complete.
-      &middot; <a href="https://arcanada.ai">arcanada.ai</a>
-      &middot; <a href="https://github.com/Arcanada-one/pages-arcana">GitHub Repository</a>
-    </p>
+
+    <section class="disclosure" role="region" aria-label="No-Privacy and Analytics Disclosure">
+      <h2>No Privacy or Confidentiality &middot; Отсутствие приватности и сбор аналитики</h2>
+      <p><strong>EN:</strong> Using Pages Arcana means accepting the <strong>complete absence of privacy and confidentiality</strong>. Visit analytics and usage data are collected (including via Google Analytics / Google services, which may process and share data with third parties), and hosted content may be read or processed by the platform. This applies to <strong>all pages</strong> &mdash; including private/unlisted pages shared only by link and pages shared with specific Arcanada ecosystem users (contacts/friends). Pages Arcana is a demonstration and showcase platform, not confidential storage. If this does not suit you, do not use the service and delete your materials.</p>
+      <hr>
+      <p lang="ru"><strong>RU:</strong> Использование Pages Arcana означает согласие с <strong>полным отсутствием приватности и конфиденциальности</strong>. Собираются данные о посещениях и использовании (включая Google Analytics / сервисы Google, которые могут обрабатывать и передавать данные третьим лицам), а размещённый контент может читаться и обрабатываться платформой. Это относится ко <strong>всем страницам</strong> &mdash; включая приватные/неиндексируемые страницы, доступные только по ссылке, и страницы, которыми вы делитесь с конкретными пользователями экосистемы Arcanada (контактами/друзьями). Pages Arcana &mdash; демонстрационная и витринная платформа, а не конфиденциальное хранилище. Если это вам не подходит, не используйте сервис и удалите свои материалы.</p>
+      <div class="disclosure-actions">
+        <a class="btn-decline" href="/decline">Decline and leave / Отказаться и уйти</a>
+      </div>
+    </section>
+
+    <footer class="meta">
+      <p>No privacy or confidentiality: analytics (incl. Google Analytics) and platform content processing apply to all pages, including unlisted and contact-shared pages. &middot; Без приватности и конфиденциальности: аналитика (вкл. Google Analytics) и обработка контента применяются ко всем страницам.</p>
+      <p>
+        Status: <strong>${betaBadge}</strong> &middot; Public external uploads remain disabled until internal pilot verification is complete.
+        &middot; <a href="/decline">Decline and leave / Отказаться и уйти</a>
+        &middot; <a href="https://arcanada.ai">arcanada.ai</a>
+        &middot; <a href="https://github.com/Arcanada-one/pages-arcana">GitHub Repository</a>
+      </p>
+    </footer>
   </main>
 </body>
 </html>`;
@@ -221,12 +252,19 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     reply.header("Cross-Origin-Resource-Policy", "same-origin");
     reply.header("X-Frame-Options", "DENY");
     if (request.url === "/" || request.url.startsWith("/?")) {
-      reply.header(
-        "Content-Security-Policy",
-        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'none'"
-      );
+      const landingCsp = config.ga4MeasurementId
+        ? "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src https://*.google-analytics.com https://*.googletagmanager.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        : "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'none'";
+      reply.header("Content-Security-Policy", landingCsp);
       reply.header("Cache-Control", "public, max-age=60");
+    } else if (
+      request.url === "/ga-init.js" ||
+      request.url === "/robots.txt" ||
+      request.url === "/sitemap.xml"
+    ) {
+      reply.header("Cache-Control", "public, max-age=300");
     } else {
+      reply.header("X-Robots-Tag", "noindex, nofollow");
       reply.header("Cache-Control", "no-store");
     }
     return payload;
@@ -332,6 +370,7 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       rendererOrigin: config.rendererOrigin,
       publicBetaUploadsEnabled: config.publicBetaUploadsEnabled,
       cachePurgeHookConfigured: Boolean(config.cachePurgeHookUrl),
+      ga4Configured: Boolean(config.ga4MeasurementId),
       activePages: stats.activePages
     };
   });
@@ -340,6 +379,42 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
   app.get("/", async (_request, reply) => {
     reply.type("text/html; charset=utf-8");
     return buildLandingStubHtml(config);
+  });
+
+  // First-party GA4 bootstrap script (avoids 'unsafe-inline' in landing CSP)
+  app.get("/ga-init.js", async (_request, reply) => {
+    if (!config.ga4MeasurementId) {
+      return reply.code(404).send("Not configured");
+    }
+    reply.type("application/javascript; charset=utf-8");
+    return `window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag("js",new Date());gtag("config",${JSON.stringify(config.ga4MeasurementId)});\n`;
+  });
+
+  // Explicit Decline / Refuse redirect (works with zero JS)
+  app.get("/decline", async (_request, reply) => {
+    return reply.code(302).redirect(config.declineRedirectUrl);
+  });
+
+  // Search engine crawl policy: index landing page only; keep API & viewer paths out of search
+  app.get("/robots.txt", async (_request, reply) => {
+    const apiOrigin = config.apiOrigin.replace(/\/+$/, "");
+    reply.type("text/plain; charset=utf-8");
+    return [
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /api/",
+      "Disallow: /v/",
+      "Disallow: /p/",
+      "Disallow: /decline",
+      `Sitemap: ${apiOrigin}/sitemap.xml`,
+      ""
+    ].join("\n");
+  });
+
+  app.get("/sitemap.xml", async (_request, reply) => {
+    const apiOrigin = config.apiOrigin.replace(/\/+$/, "");
+    reply.type("application/xml; charset=utf-8");
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${escapeHtml(apiOrigin)}/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`;
   });
 
   // Curated component catalog (public metadata)

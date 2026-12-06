@@ -10,6 +10,7 @@ import { CURATED_COMPONENT_STYLES, escapeHtml } from "../sanitizer/components.js
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
 import { sanitizeHtml } from "../sanitizer/html-sanitizer.js";
 import { RenderCache } from "./cache.js";
+import { Ga4MeasurementProtocolTracker, type AnalyticsTracker } from "../analytics/ga4-mp.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
 
 export interface RendererAppDependencies {
@@ -18,6 +19,7 @@ export interface RendererAppDependencies {
   verifier: AuthArcanaVerifier;
   metrics: PilotMetrics;
   cache: RenderCache;
+  analytics?: AnalyticsTracker;
 }
 
 function buildAssetResolver(
@@ -58,12 +60,14 @@ function buildAssetResolver(
 function compileIsolatedDocument(
   page: PageRecord,
   assets: AssetRecord[],
-  mode: "unlisted" | "private"
+  mode: "unlisted" | "private",
+  declineUrl: string
 ): string {
   const resolver = buildAssetResolver(page, assets, mode);
   const safeHtml = sanitizeHtml(page.html, resolver);
   const safeCss = sanitizeCss(page.css);
   const safeTitle = escapeHtml(page.title);
+  const safeDeclineUrl = escapeHtml(declineUrl);
   const expiresIso = new Date(page.expiresAt).toISOString().slice(0, 10);
 
   return `<!doctype html>
@@ -72,6 +76,7 @@ function compileIsolatedDocument(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
   <title>${safeTitle} — Pages Arcana</title>
   <style>
 ${CURATED_COMPONENT_STYLES}
@@ -82,8 +87,15 @@ ${CURATED_COMPONENT_STYLES}
   <div class="pa-root">
 ${safeHtml.html}
     <footer class="pa-footer">
-      <span>Rendered by Pages Arcana (isolated, zero user JavaScript)</span>
-      <span>Visibility: ${mode} &middot; Rev ${page.revision} &middot; Expires ${expiresIso}</span>
+      <div class="pa-notice" role="note" aria-label="No-Privacy and Analytics Notice">
+        <p><strong>No privacy / confidentiality (EN):</strong> Using Pages Arcana implies complete absence of privacy. Visits are tracked (including via Google Analytics / Google services, which may share data with third parties) and hosted content may be processed by the platform &mdash; including unlisted link-shared pages and pages shared with Arcanada ecosystem contacts. Demonstration platform only; if this does not suit you, do not use the service and delete your materials.</p>
+        <p lang="ru"><strong>Без приватности и конфиденциальности (RU):</strong> Использование Pages Arcana означает полное отсутствие приватности. Посещения учитываются (включая Google Analytics / сервисы Google, которые могут передавать данные третьим лицам), а контент может обрабатываться платформой &mdash; включая страницы по ссылке и для контактов экосистемы Arcanada. Только демонстрационная платформа; при несогласии не используйте сервис и удалите материалы.</p>
+        <a class="pa-decline-link" href="${safeDeclineUrl}" rel="noopener noreferrer">Decline and leave / Отказаться и уйти</a>
+      </div>
+      <div class="pa-footer-meta">
+        <span>Rendered by Pages Arcana (isolated, zero user JavaScript)</span>
+        <span>Visibility: ${mode} &middot; Rev ${page.revision} &middot; Expires ${expiresIso}</span>
+      </div>
     </footer>
   </div>
 </body>
@@ -92,8 +104,10 @@ ${safeHtml.html}
 
 export function createRendererApp(deps: RendererAppDependencies): FastifyInstance {
   const { config, store, verifier, metrics, cache } = deps;
+  const analytics: AnalyticsTracker = deps.analytics ?? new Ga4MeasurementProtocolTracker(config, metrics);
   const entitlementResolver = new EntitlementResolver(config);
   const rendererOrigin = new URL(config.rendererOrigin).origin;
+  const declineUrl = `${config.apiOrigin.replace(/\/+$/, "")}/decline`;
 
   const app = Fastify({ logger: false });
 
@@ -113,6 +127,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
     reply.header("X-Frame-Options", "DENY");
+    reply.header("X-Robots-Tag", "noindex, nofollow");
     reply.header("Cross-Origin-Opener-Policy", "same-origin");
     reply.header("Cross-Origin-Resource-Policy", "same-origin");
     reply.header(
@@ -152,8 +167,22 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
       role: "renderer",
       version: SERVICE_VERSION,
       commit: BUILD_COMMIT,
-      origin: rendererOrigin
+      origin: rendererOrigin,
+      ga4MeasurementProtocolConfigured: Boolean(config.ga4MeasurementId && config.ga4ApiSecret)
     };
+  });
+
+  // Strict crawler block on isolated renderer origin
+  app.get("/robots.txt", async (_req, reply) => {
+    reply.header("Cache-Control", "public, max-age=300");
+    reply.type("text/plain; charset=utf-8");
+    return "User-agent: *\nDisallow: /\n";
+  });
+
+  // Direct decline redirect on renderer origin as well
+  app.get("/decline", async (_req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return reply.code(302).redirect(config.declineRedirectUrl);
   });
 
   // Unlisted shared page view
@@ -174,7 +203,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     } else {
       metrics.inc("render_cache_misses");
       const assets = store.listAssetsForPage(page.id);
-      const html = compileIsolatedDocument(page, assets, "unlisted");
+      const html = compileIsolatedDocument(page, assets, "unlisted", declineUrl);
       const etag = `"${crypto.createHash("sha256").update(html).digest("hex").slice(0, 24)}"`;
       cached = {
         pageId: page.id,
@@ -188,6 +217,13 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     metrics.observeRenderLatency(performance.now() - start);
+    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
+    void analytics.trackPageView({
+      pageLocation: `${rendererOrigin}/v/${page.shareToken}`,
+      pageTitle: page.title,
+      visibility: "unlisted",
+      clientHint
+    });
     reply.header("ETag", cached.etag);
     reply.header("X-Pages-Revocation-Epoch", String(page.revocationEpoch));
     reply.header("X-Cache-Tag", `page:${page.id}:epoch:${page.revocationEpoch}`);
@@ -248,8 +284,15 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     const assets = store.listAssetsForPage(page.id);
-    const html = compileIsolatedDocument(page, assets, "private");
+    const html = compileIsolatedDocument(page, assets, "private", declineUrl);
     metrics.observeRenderLatency(performance.now() - start);
+    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
+    void analytics.trackPageView({
+      pageLocation: `${rendererOrigin}/p/${page.id}`,
+      pageTitle: page.title,
+      visibility: "private",
+      clientHint
+    });
     reply.header("Cache-Control", "private, no-store, max-age=0, must-revalidate");
     reply.header("Vary", "Authorization");
     reply.type("text/html; charset=utf-8");
