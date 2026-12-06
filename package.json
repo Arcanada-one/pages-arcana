@@ -4,6 +4,7 @@
   "description": "Standalone HTML/CSS artifact publishing and isolated rendering service for Arcanada",
   "type": "module",
   "license": "MIT",
+  "packageManager": "pnpm@10.30.3",
   "engines": {
     "node": ">=24.0.0"
   },
