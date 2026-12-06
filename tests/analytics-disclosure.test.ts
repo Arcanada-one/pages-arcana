@@ -167,17 +167,22 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
 
     const sharePath = new URL(shared.links.unlisted).pathname;
 
-    // First visit (cache miss) + second visit (cache hit) both trigger server-side GA4 MP
+    // Unlisted (cache miss + cache hit) and private preview must NOT send third-party analytics
     const view1 = await renderer.inject({ method: "GET", url: sharePath });
     const view2 = await renderer.inject({ method: "GET", url: sharePath });
+    const priv = await renderer.inject({
+      method: "GET",
+      url: `/p/${created.id}`,
+      headers: { authorization: `Bearer ${ownerToken}` }
+    });
     expect(view1.statusCode).toBe(200);
     expect(view2.statusCode).toBe(200);
-    expect(tracked).toHaveLength(2);
-    expect(tracked[0]).toMatchObject({
-      pageLocation: `https://pages-render.arcanada.ai${sharePath}`,
-      pageTitle: "Analytics Test Page",
-      visibility: "unlisted"
-    });
+    expect(priv.statusCode).toBe(200);
+    expect(tracked).toHaveLength(0);
+
+    const ready = (await renderer.inject({ method: "GET", url: "/ready" })).json();
+    expect(ready.ga4MeasurementProtocolConfigured).toBe(false);
+    expect(ready.thirdPartyAnalyticsForPrivateAndUnlisted).toBe(false);
 
     // Zero-JS sandbox preserved + X-Robots-Tag noindex, nofollow
     expect(view1.headers["content-security-policy"]).toContain("script-src 'none'");
