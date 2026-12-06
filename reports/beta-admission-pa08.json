@@ -1,0 +1,75 @@
+{
+  "schema": "PagesArcanaBetaAdmissionReceipt/v1",
+  "version": "0.1.0",
+  "evaluatedAt": "2026-12-06T04:39:24.179Z",
+  "overallVerdict": "PAUSED_SAFE",
+  "publicBetaUploadsAdmitted": false,
+  "requiredRuntimeFlag": "PUBLIC_BETA_UPLOADS_ENABLED=false",
+  "counts": {
+    "passed": 4,
+    "notMeasured": 3,
+    "failed": 0,
+    "total": 7
+  },
+  "checks": [
+    {
+      "id": "internal_pilot_synthetic_scenarios",
+      "category": "pilot_evidence",
+      "verdict": "PASS",
+      "evidence": "Observed 12/12 synthetic pilot scenarios PASS (p95 render latency 8.567 ms)"
+    },
+    {
+      "id": "default_off_public_beta_gate",
+      "category": "application",
+      "verdict": "PASS",
+      "evidence": "PUBLIC_BETA_UPLOADS_ENABLED observed as false (fail-closed default)"
+    },
+    {
+      "id": "auth_arcana_jwks_format_compatibility",
+      "category": "application",
+      "verdict": "PASS",
+      "evidence": "Live Auth Arcana JWKS probe: REACHABLE_COMPATIBLE (alg: EdDSA)"
+    },
+    {
+      "id": "ecosystem_card_and_landing_stub",
+      "category": "public_surface",
+      "verdict": "PASS",
+      "evidence": "arcanada.ai ecosystem card (In development, actual AAL NOT_MEASURED, no premature CTA) landed on arcanada-landing main; Control API GET / landing stub verified"
+    },
+    {
+      "id": "production_dual_origin_dns_and_tls",
+      "category": "production_infrastructure",
+      "verdict": "NOT_MEASURED",
+      "evidence": "Separate production subdomains (e.g., pages.arcanada.ai and pages-render.arcanada.ai) DNS records and TLS reverse-proxy vhosts are not yet provisioned"
+    },
+    {
+      "id": "production_auth_arcana_client_enrollment",
+      "category": "production_infrastructure",
+      "verdict": "NOT_MEASURED",
+      "evidence": "Live Auth Arcana OAuth client and pages:read/pages:write/pages:share/pages:ops.read scopes are not yet enrolled on auth.arcanada.ai"
+    },
+    {
+      "id": "production_compose_broker_and_edge_purge",
+      "category": "production_infrastructure",
+      "verdict": "NOT_MEASURED",
+      "evidence": "Self-hosted production compose-broker allowlist, container activation, and edge cache purge webhook are not yet provisioned"
+    }
+  ],
+  "nextPrerequisitesToOpenExternalBeta": [
+    {
+      "id": "production_dual_origin_dns_and_tls",
+      "verdict": "NOT_MEASURED",
+      "action": "Separate production subdomains (e.g., pages.arcanada.ai and pages-render.arcanada.ai) DNS records and TLS reverse-proxy vhosts are not yet provisioned"
+    },
+    {
+      "id": "production_auth_arcana_client_enrollment",
+      "verdict": "NOT_MEASURED",
+      "action": "Live Auth Arcana OAuth client and pages:read/pages:write/pages:share/pages:ops.read scopes are not yet enrolled on auth.arcanada.ai"
+    },
+    {
+      "id": "production_compose_broker_and_edge_purge",
+      "verdict": "NOT_MEASURED",
+      "action": "Self-hosted production compose-broker allowlist, container activation, and edge cache purge webhook are not yet provisioned"
+    }
+  ]
+}

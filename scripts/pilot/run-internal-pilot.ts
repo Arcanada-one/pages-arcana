@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { exportJWK, generateKeyPair, SignJWT, type JSONWebKeySet, type KeyLike } from "jose";
+import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JSONWebKeySet } from "jose";
 import { loadConfig } from "../../src/config.js";
 import { AuthArcanaVerifier } from "../../src/auth/verifier.js";
 import { PagesStore } from "../../src/storage/sqlite-store.js";
@@ -49,7 +49,7 @@ async function main() {
 
   // Generate Ed25519 JWKS matching Auth Arcana live algorithm (EdDSA / Ed25519)
   const pair = await generateKeyPair("EdDSA", { crv: "Ed25519" });
-  const privateKey: KeyLike = pair.privateKey;
+  const privateKey: CryptoKey = pair.privateKey;
   const pubJwk = await exportJWK(pair.publicKey);
   pubJwk.kid = "pilot-ed25519-v1";
   pubJwk.alg = "EdDSA";

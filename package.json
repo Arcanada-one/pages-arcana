@@ -16,6 +16,7 @@
     "dev:both": "tsx src/server.ts",
     "mcp": "tsx mcp/server.ts",
     "pilot": "tsx scripts/pilot/run-internal-pilot.ts",
+    "check:beta": "tsx scripts/pilot/check-beta-admission.ts",
     "check:hygiene": "node scripts/check-hygiene.mjs"
   },
   "dependencies": {

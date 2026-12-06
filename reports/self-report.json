@@ -1,9 +1,9 @@
 {
   "schema": "ProjectSelfReport/v1",
   "project": "pages-arcana",
-  "canon_revision": "r1",
-  "generated_at": "2026-12-06T04:22:00Z",
-  "commit": "0000000000000000000000000000000000000000",
+  "canon_revision": "r2",
+  "generated_at": "2026-12-06T04:40:00Z",
+  "commit": "b9b4822f3d386ff69d20c0b3557f943823611aa5",
   "status": "building",
   "autonomy": {
     "target_level": "AAL-2",
@@ -19,7 +19,7 @@
       "metric": "revocation_enforcement_rate",
       "target": "100%",
       "horizon": "2026-Q4",
-      "progress": "NOT_MEASURED"
+      "progress": "100% in local dual-origin internal pilot (production NOT_MEASURED)"
     },
     {
       "id": "G2",
@@ -27,7 +27,7 @@
       "metric": "pilot_scenarios_passed",
       "target": "100%",
       "horizon": "2026-Q4",
-      "progress": "NOT_MEASURED"
+      "progress": "100% (12/12 synthetic scenarios PASS)"
     },
     {
       "id": "G3",
@@ -35,7 +35,7 @@
       "metric": "security_alerts",
       "target": 0,
       "horizon": "2026-Q4",
-      "progress": "NOT_MEASURED"
+      "progress": 0
     },
     {
       "id": "G4",
@@ -43,7 +43,7 @@
       "metric": "mcp_tool_conformance",
       "target": "100%",
       "horizon": "2026-Q4",
-      "progress": "NOT_MEASURED"
+      "progress": "100% (10/10 tools + custodium.library-package/1 validated)"
     }
   ],
   "metrics": [
@@ -51,23 +51,51 @@
       "id": "revocation_enforcement_rate",
       "group": "outcome",
       "unit": "%",
-      "value": null,
-      "verdict": "NOT_MEASURED",
-      "reason": "Bootstrap commit before implementation",
-      "source": "Automated revocation test suite",
-      "measured_at": null,
+      "value": 100,
+      "verdict": "MEASURED",
+      "source": "reports/pilot-evidence-pa07.json",
+      "measured_at": "2026-12-06T04:37:25Z",
       "target": "100%"
     },
     {
       "id": "pilot_scenarios_passed",
       "group": "outcome",
       "unit": "%",
-      "value": null,
-      "verdict": "NOT_MEASURED",
-      "reason": "Internal pilot not yet executed",
-      "source": "Internal pilot harness",
-      "measured_at": null,
+      "value": 100,
+      "verdict": "MEASURED",
+      "source": "reports/pilot-evidence-pa07.json",
+      "measured_at": "2026-12-06T04:37:25Z",
       "target": "100%"
+    },
+    {
+      "id": "mcp_tool_conformance",
+      "group": "outcome",
+      "unit": "%",
+      "value": 100,
+      "verdict": "MEASURED",
+      "source": "tests/mcp.test.ts and Custodium library-package/1 schema check",
+      "measured_at": "2026-12-06T04:33:10Z",
+      "target": "100%"
+    },
+    {
+      "id": "render_latency_p95",
+      "group": "reliability",
+      "unit": "ms",
+      "value": 8.567,
+      "verdict": "MEASURED",
+      "source": "reports/pilot-evidence-pa07.json (local dual-origin pilot, 8 samples)",
+      "measured_at": "2026-12-06T04:37:25Z",
+      "target": "<= 100"
+    },
+    {
+      "id": "security_alerts",
+      "group": "quality",
+      "unit": "count",
+      "value": 0,
+      "verdict": "MEASURED",
+      "source": "pnpm audit --audit-level=high and pnpm check:hygiene",
+      "measured_at": "2026-12-06T04:37:25Z",
+      "target": 0
     },
     {
       "id": "deployment_frequency",
@@ -92,23 +120,12 @@
       "target": ">= 99.5%"
     },
     {
-      "id": "tests_on_main",
-      "group": "quality",
-      "unit": "pass/fail",
-      "value": null,
-      "verdict": "NOT_MEASURED",
-      "reason": "Initial bootstrap before test suite run",
-      "source": "CI on main",
-      "measured_at": null,
-      "target": "pass"
-    },
-    {
       "id": "autonomy_share",
       "group": "autonomy",
       "unit": "%",
       "value": null,
       "verdict": "NOT_MEASURED",
-      "reason": "Initial bootstrap commit",
+      "reason": "Insufficient monthly observation window",
       "source": "Delivery audit",
       "measured_at": null,
       "target": ">= 80%"
@@ -119,7 +136,7 @@
       "unit": "USD/month",
       "value": null,
       "verdict": "NOT_MEASURED",
-      "reason": "Pilot not yet hosted externally",
+      "reason": "Pilot not yet hosted in production",
       "source": "Infrastructure billing",
       "measured_at": null,
       "target": 0
@@ -127,14 +144,17 @@
   ],
   "incidents": [],
   "not_measured": [
-    "revocation_enforcement_rate",
-    "pilot_scenarios_passed",
     "deployment_frequency",
+    "lead_time",
+    "change_failure_rate",
+    "time_to_restore",
     "availability",
-    "tests_on_main",
     "autonomy_share",
     "monthly_cost",
-    "demonstrated_level"
+    "demonstrated_level",
+    "production_dual_origin_dns_and_tls",
+    "production_auth_arcana_client_enrollment",
+    "production_compose_broker_and_edge_purge"
   ],
   "links": {
     "canon": "https://github.com/Arcanada-one/pages-arcana/blob/main/PROJECT-CANON.md",

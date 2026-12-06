@@ -73,19 +73,19 @@ Standard: ProjectCanon/v1.
 
 | metric | definition | unit | source of measurement | collection method | frequency | target | latest value | measured at |
 |---|---|---|---|---|---|---|---|---|
-| revocation_enforcement_rate | Share of revoked page and media URLs immediately returning 404/410 with `Cache-Control: no-store` | % | Pilot and integration verification harness | Automated revocation test suite | per commit | 100% | NOT_MEASURED (bootstrap before implementation) | — |
-| pilot_scenarios_passed | Share of internal pilot synthetic scenarios passing end-to-end | % | Internal pilot harness (`reports/pilot-evidence-pa07.json`) | Automated pilot runner | per pilot run | 100% | NOT_MEASURED (internal pilot not yet executed) | — |
-| mcp_tool_conformance | Share of Custodium MCP capability contracts passing schema and execution tests | % | MCP conformance test suite | Automated test run | per commit | 100% | NOT_MEASURED (MCP layer not yet implemented) | — |
+| revocation_enforcement_rate | Share of revoked page and media URLs immediately returning 404/410 with `Cache-Control: no-store` | % | Pilot and integration verification harness (`reports/pilot-evidence-pa07.json`) | Automated revocation test suite | per commit | 100% | 100% (4/4 post-revoke checks: HTML, media, cache, stale epoch) | 2026-12-06T04:37:25Z |
+| pilot_scenarios_passed | Share of internal pilot synthetic scenarios passing end-to-end | % | Internal pilot harness (`reports/pilot-evidence-pa07.json`) | Automated dual-origin pilot runner | per pilot run | 100% | 100% (12/12 synthetic scenarios) | 2026-12-06T04:37:25Z |
+| mcp_tool_conformance | Share of Custodium MCP capability contracts passing schema and execution tests | % | MCP conformance suite (`tests/mcp.test.ts`, Custodium schema validation) | Automated test run | per commit | 100% | 100% (10/10 tools + library-package/1 schema) | 2026-12-06T04:33:10Z |
 | deployment_frequency | Deploys to production per week | count/week | CI deploy runs on `main` | GitHub Actions API | weekly | >= 1 | NOT_MEASURED (not yet deployed to production) | — |
 | lead_time | Commit on `main` to production health check | minutes | CI run timestamps | GitHub Actions API | weekly | <= 15 | NOT_MEASURED (not yet deployed to production) | — |
 | change_failure_rate | Production deploys followed by fix or rollback | % | Deploy log and incident records | CI and incident ledger | weekly | <= 5% | NOT_MEASURED (no production deploys yet) | — |
 | time_to_restore | Incident open to service restored | minutes | Incident records | Incident ledger | per incident | <= 30 | NOT_MEASURED (no production incidents yet) | — |
 | availability | Successful `/health` probes / total probes over 30 days | % | Production uptime monitor | Automated HTTP probe | daily | >= 99.5% | NOT_MEASURED (not yet deployed to production) | — |
-| render_latency_p95 | 95th percentile isolated page render response time | ms | Renderer metrics (`/api/v1/metrics`) | Pilot harness and runtime histogram | weekly | <= 100 | NOT_MEASURED (renderer not yet built) | — |
-| tests_on_main | Focused test and hygiene suite state on `main` | pass/fail | CI on `main` | GitHub Actions (`ci.yml`) | per commit | pass | NOT_MEASURED (initial bootstrap commit) | — |
-| security_alerts | Open high/critical dependency and secret-scan alerts | count | `pnpm audit` and hygiene scanner | CI gate | per commit | 0 | NOT_MEASURED (dependencies not yet installed) | — |
-| autonomy_share | Changes delivered without human intervention | % | Commit and delivery receipts | Delivery audit | monthly | >= 80% | NOT_MEASURED (initial bootstrap) | — |
-| monthly_cost | Monthly hosting and third-party provider spend | USD/month | Infrastructure billing | Monthly billing review | monthly | 0 (pilot uses existing self-hosted capacity) | NOT_MEASURED (pilot not yet hosted externally) | — |
+| render_latency_p95 | 95th percentile isolated page render response time | ms | Internal pilot harness (`reports/pilot-evidence-pa07.json`) | Live loopback dual-origin pilot histogram | weekly | <= 100 | 8.567 (local pilot, 8 samples; production NOT_MEASURED) | 2026-12-06T04:37:25Z |
+| tests_on_main | Focused test and hygiene suite state on `main` | pass/fail | Vitest + hygiene check on `main` | `pnpm test && pnpm check:hygiene` | per commit | pass | pass (15/15 unit/integration + 12/12 pilot) | 2026-12-06T04:37:25Z |
+| security_alerts | Open high/critical dependency and secret-scan alerts | count | `pnpm audit --audit-level=high` and `pnpm check:hygiene` | Local and CI gate | per commit | 0 | 0 (0 moderate/high/critical vulns; 0 hygiene findings) | 2026-12-06T04:37:25Z |
+| autonomy_share | Changes delivered without human intervention | % | Commit and delivery receipts | Delivery audit | monthly | >= 80% | NOT_MEASURED (insufficient monthly window) | — |
+| monthly_cost | Monthly hosting and third-party provider spend | USD/month | Infrastructure billing | Monthly billing review | monthly | 0 (pilot uses existing self-hosted capacity) | NOT_MEASURED (pilot not yet hosted in production) | — |
 
 ### 5.2 Formats
 - `reports/self-report.json` — machine-readable report conforming to `ProjectSelfReport/v1`.
@@ -114,3 +114,4 @@ Every reported value names its measurement source and timestamp. Missing, stale,
 | Revision | Date | Author role | Change |
 |---|---|---|---|
 | r1 | 2026-12-06 | Arcana-SWE | Initial ProjectCanon/v1 bootstrap for Pages Arcana |
+| r2 | 2026-12-06 | Arcana-SWE | Recorded internal pilot measurements, MCP conformance, and PAUSED_SAFE beta admission gate |
