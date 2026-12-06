@@ -1,0 +1,684 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { AppConfig } from "../config.js";
+import type { AllowedRasterMime } from "./raster.js";
+
+export type PageVisibility = "private" | "unlisted";
+export type PageArchetype = "dashboard" | "report" | "infographic" | "prototype" | "custom";
+export type PageStatus = "active" | "revoked" | "deleted";
+
+export interface PageRecord {
+  id: string;
+  ownerSub: string;
+  title: string;
+  archetype: PageArchetype;
+  html: string;
+  css: string;
+  htmlBytes: number;
+  cssBytes: number;
+  visibility: PageVisibility;
+  shareToken: string | null;
+  revocationEpoch: number;
+  revision: number;
+  status: PageStatus;
+  createdAt: number;
+  updatedAt: number;
+  expiresAt: number;
+  revokedAt: number | null;
+}
+
+export interface AssetRecord {
+  id: string;
+  pageId: string;
+  ownerSub: string;
+  filename: string;
+  mimeType: AllowedRasterMime;
+  sizeBytes: number;
+  width: number;
+  height: number;
+  sha256: string;
+  storageRelpath: string;
+  createdAt: number;
+}
+
+export interface RevocationEventRecord {
+  id: number;
+  pageId: string;
+  ownerSub: string;
+  oldEpoch: number;
+  newEpoch: number;
+  reason: string;
+  createdAt: number;
+}
+
+export class StoreError extends Error {
+  constructor(
+    public readonly statusCode: 400 | 403 | 404 | 409 | 413 | 429,
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = "StoreError";
+  }
+}
+
+function generateOpaqueId(prefix: string, bytes: number): string {
+  return `${prefix}_${crypto.randomBytes(bytes).toString("base64url")}`;
+}
+
+function mapPageRow(row: Record<string, unknown>): PageRecord {
+  return {
+    id: String(row.id),
+    ownerSub: String(row.owner_sub),
+    title: String(row.title),
+    archetype: String(row.archetype) as PageArchetype,
+    html: String(row.html),
+    css: String(row.css),
+    htmlBytes: Number(row.html_bytes),
+    cssBytes: Number(row.css_bytes),
+    visibility: String(row.visibility) as PageVisibility,
+    shareToken: row.share_token === null ? null : String(row.share_token),
+    revocationEpoch: Number(row.revocation_epoch),
+    revision: Number(row.revision),
+    status: String(row.status) as PageStatus,
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+    expiresAt: Number(row.expires_at),
+    revokedAt: row.revoked_at === null ? null : Number(row.revoked_at)
+  };
+}
+
+function mapAssetRow(row: Record<string, unknown>): AssetRecord {
+  return {
+    id: String(row.id),
+    pageId: String(row.page_id),
+    ownerSub: String(row.owner_sub),
+    filename: String(row.filename),
+    mimeType: String(row.mime_type) as AllowedRasterMime,
+    sizeBytes: Number(row.size_bytes),
+    width: Number(row.width),
+    height: Number(row.height),
+    sha256: String(row.sha256),
+    storageRelpath: String(row.storage_relpath),
+    createdAt: Number(row.created_at)
+  };
+}
+
+export class PagesStore {
+  private readonly db: DatabaseSync;
+  private readonly blobsDir: string;
+  private readonly dbPath: string;
+
+  constructor(private readonly config: AppConfig) {
+    fs.mkdirSync(config.dataDir, { recursive: true });
+    this.blobsDir = path.join(config.dataDir, "blobs");
+    fs.mkdirSync(this.blobsDir, { recursive: true });
+    this.dbPath = path.join(config.dataDir, "pages-arcana.db");
+    this.db = new DatabaseSync(this.dbPath);
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA foreign_keys = ON;
+      PRAGMA busy_timeout = 5000;
+
+      CREATE TABLE IF NOT EXISTS pages (
+        id TEXT PRIMARY KEY,
+        owner_sub TEXT NOT NULL,
+        title TEXT NOT NULL,
+        archetype TEXT NOT NULL DEFAULT 'custom',
+        html TEXT NOT NULL,
+        css TEXT NOT NULL DEFAULT '',
+        html_bytes INTEGER NOT NULL,
+        css_bytes INTEGER NOT NULL,
+        visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'unlisted')),
+        share_token TEXT UNIQUE,
+        revocation_epoch INTEGER NOT NULL DEFAULT 1,
+        revision INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked', 'deleted')),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        revoked_at INTEGER
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_pages_owner ON pages(owner_sub, status, expires_at);
+      CREATE INDEX IF NOT EXISTS idx_pages_share_token ON pages(share_token);
+
+      CREATE TABLE IF NOT EXISTS assets (
+        id TEXT PRIMARY KEY,
+        page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        owner_sub TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        storage_relpath TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE(page_id, filename)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_assets_page ON assets(page_id);
+
+      CREATE TABLE IF NOT EXISTS revocation_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        page_id TEXT NOT NULL,
+        owner_sub TEXT NOT NULL,
+        old_epoch INTEGER NOT NULL,
+        new_epoch INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_revocations_page ON revocation_events(page_id, created_at);
+    `);
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  countActivePagesForOwner(ownerSub: string, now = Date.now()): number {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM pages
+         WHERE owner_sub = ? AND status = 'active' AND expires_at > ?`
+      )
+      .get(ownerSub, now) as { cnt: number };
+    return Number(row.cnt);
+  }
+
+  createPage(input: {
+    ownerSub: string;
+    title: string;
+    archetype: PageArchetype;
+    html: string;
+    css: string;
+    ttlDays?: number;
+    now?: number;
+  }): PageRecord {
+    const now = input.now ?? Date.now();
+    const htmlBytes = Buffer.byteLength(input.html, "utf8");
+    const cssBytes = Buffer.byteLength(input.css, "utf8");
+
+    if (htmlBytes > this.config.maxHtmlBytes) {
+      throw new StoreError(
+        413,
+        "QUOTA_HTML_TOO_LARGE",
+        `HTML size (${htmlBytes} bytes) exceeds pilot limit (${this.config.maxHtmlBytes} bytes)`
+      );
+    }
+    if (cssBytes > this.config.maxCssBytes) {
+      throw new StoreError(
+        413,
+        "QUOTA_CSS_TOO_LARGE",
+        `CSS size (${cssBytes} bytes) exceeds pilot limit (${this.config.maxCssBytes} bytes)`
+      );
+    }
+
+    const activeCount = this.countActivePagesForOwner(input.ownerSub, now);
+    if (activeCount >= this.config.maxActivePagesPerAccount) {
+      throw new StoreError(
+        429,
+        "QUOTA_ACTIVE_PAGES_EXCEEDED",
+        `Account reached pilot active page limit (${this.config.maxActivePagesPerAccount})`
+      );
+    }
+
+    const ttlDays = input.ttlDays ?? this.config.defaultTtlDays;
+    if (ttlDays < 1 || ttlDays > this.config.maxTtlDays) {
+      throw new StoreError(
+        400,
+        "INVALID_TTL_DAYS",
+        `TTL must be between 1 and ${this.config.maxTtlDays} days`
+      );
+    }
+
+    const id = generateOpaqueId("pg", 18);
+    const expiresAt = now + ttlDays * 86_400_000;
+
+    // Private by default: share_token is always NULL on creation
+    this.db
+      .prepare(
+        `INSERT INTO pages (
+          id, owner_sub, title, archetype, html, css, html_bytes, css_bytes,
+          visibility, share_token, revocation_epoch, revision, status,
+          created_at, updated_at, expires_at, revoked_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'private', NULL, 1, 1, 'active', ?, ?, ?, NULL)`
+      )
+      .run(
+        id,
+        input.ownerSub,
+        input.title,
+        input.archetype,
+        input.html,
+        input.css,
+        htmlBytes,
+        cssBytes,
+        now,
+        now,
+        expiresAt
+      );
+
+    return this.getPageById(id)!;
+  }
+
+  getPageById(pageId: string): PageRecord | null {
+    const row = this.db.prepare(`SELECT * FROM pages WHERE id = ?`).get(pageId) as
+      | Record<string, unknown>
+      | undefined;
+    return row ? mapPageRow(row) : null;
+  }
+
+  getPageForOwner(pageId: string, ownerSub: string): PageRecord {
+    const page = this.getPageById(pageId);
+    if (!page || page.status === "deleted") {
+      throw new StoreError(404, "PAGE_NOT_FOUND", "Page not found");
+    }
+    if (page.ownerSub !== ownerSub) {
+      throw new StoreError(403, "PAGE_FORBIDDEN", "Access denied to another account's page");
+    }
+    return page;
+  }
+
+  getActivePageByShareToken(shareToken: string, now = Date.now()): PageRecord | null {
+    const row = this.db
+      .prepare(
+        `SELECT * FROM pages
+         WHERE share_token = ? AND visibility = 'unlisted' AND status = 'active' AND expires_at > ?`
+      )
+      .get(shareToken, now) as Record<string, unknown> | undefined;
+    return row ? mapPageRow(row) : null;
+  }
+
+  listPagesForOwner(ownerSub: string): PageRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM pages
+         WHERE owner_sub = ? AND status != 'deleted'
+         ORDER BY updated_at DESC`
+      )
+      .all(ownerSub) as Record<string, unknown>[];
+    return rows.map(mapPageRow);
+  }
+
+  updatePage(input: {
+    pageId: string;
+    ownerSub: string;
+    title?: string;
+    archetype?: PageArchetype;
+    html?: string;
+    css?: string;
+    ttlDays?: number;
+    now?: number;
+  }): PageRecord {
+    const now = input.now ?? Date.now();
+    const existing = this.getPageForOwner(input.pageId, input.ownerSub);
+
+    const nextHtml = input.html ?? existing.html;
+    const nextCss = input.css ?? existing.css;
+    const nextTitle = input.title ?? existing.title;
+    const nextArchetype = input.archetype ?? existing.archetype;
+
+    const htmlBytes = Buffer.byteLength(nextHtml, "utf8");
+    const cssBytes = Buffer.byteLength(nextCss, "utf8");
+
+    if (htmlBytes > this.config.maxHtmlBytes) {
+      throw new StoreError(
+        413,
+        "QUOTA_HTML_TOO_LARGE",
+        `HTML size (${htmlBytes} bytes) exceeds pilot limit (${this.config.maxHtmlBytes} bytes)`
+      );
+    }
+    if (cssBytes > this.config.maxCssBytes) {
+      throw new StoreError(
+        413,
+        "QUOTA_CSS_TOO_LARGE",
+        `CSS size (${cssBytes} bytes) exceeds pilot limit (${this.config.maxCssBytes} bytes)`
+      );
+    }
+
+    let nextExpiresAt = existing.expiresAt;
+    if (input.ttlDays !== undefined) {
+      if (input.ttlDays < 1 || input.ttlDays > this.config.maxTtlDays) {
+        throw new StoreError(
+          400,
+          "INVALID_TTL_DAYS",
+          `TTL must be between 1 and ${this.config.maxTtlDays} days`
+        );
+      }
+      nextExpiresAt = now + input.ttlDays * 86_400_000;
+    }
+
+    this.db
+      .prepare(
+        `UPDATE pages
+         SET title = ?, archetype = ?, html = ?, css = ?, html_bytes = ?, css_bytes = ?,
+             revision = revision + 1, updated_at = ?, expires_at = ?
+         WHERE id = ? AND owner_sub = ?`
+      )
+      .run(
+        nextTitle,
+        nextArchetype,
+        nextHtml,
+        nextCss,
+        htmlBytes,
+        cssBytes,
+        now,
+        nextExpiresAt,
+        existing.id,
+        existing.ownerSub
+      );
+
+    return this.getPageById(existing.id)!;
+  }
+
+  setSharing(input: {
+    pageId: string;
+    ownerSub: string;
+    visibility: PageVisibility;
+    rotateToken?: boolean;
+    ttlDays?: number;
+    now?: number;
+  }): { page: PageRecord; revokedEpochFrom: number | null } {
+    const now = input.now ?? Date.now();
+    const existing = this.getPageForOwner(input.pageId, input.ownerSub);
+
+    let nextExpiresAt = existing.expiresAt;
+    if (input.ttlDays !== undefined) {
+      if (input.ttlDays < 1 || input.ttlDays > this.config.maxTtlDays) {
+        throw new StoreError(
+          400,
+          "INVALID_TTL_DAYS",
+          `TTL must be between 1 and ${this.config.maxTtlDays} days`
+        );
+      }
+      nextExpiresAt = now + input.ttlDays * 86_400_000;
+    }
+
+    if (input.visibility === "private") {
+      const oldEpoch = existing.revocationEpoch;
+      const newEpoch = oldEpoch + 1;
+      this.db
+        .prepare(
+          `UPDATE pages
+           SET visibility = 'private', share_token = NULL, revocation_epoch = ?,
+               updated_at = ?, expires_at = ?, revoked_at = ?
+           WHERE id = ? AND owner_sub = ?`
+        )
+        .run(newEpoch, now, nextExpiresAt, now, existing.id, existing.ownerSub);
+
+      this.db
+        .prepare(
+          `INSERT INTO revocation_events (page_id, owner_sub, old_epoch, new_epoch, reason, created_at)
+           VALUES (?, ?, ?, ?, 'visibility_private', ?)`
+        )
+        .run(existing.id, existing.ownerSub, oldEpoch, newEpoch, now);
+
+      return { page: this.getPageById(existing.id)!, revokedEpochFrom: oldEpoch };
+    }
+
+    // visibility === "unlisted"
+    const needNewToken = !existing.shareToken || Boolean(input.rotateToken);
+    const nextToken = needNewToken ? generateOpaqueId("sh", 24) : existing.shareToken!;
+    const oldEpoch = existing.revocationEpoch;
+    const nextEpoch = input.rotateToken ? oldEpoch + 1 : oldEpoch;
+
+    this.db
+      .prepare(
+        `UPDATE pages
+         SET visibility = 'unlisted', share_token = ?, revocation_epoch = ?,
+             status = 'active', updated_at = ?, expires_at = ?
+         WHERE id = ? AND owner_sub = ?`
+      )
+      .run(nextToken, nextEpoch, now, nextExpiresAt, existing.id, existing.ownerSub);
+
+    if (input.rotateToken) {
+      this.db
+        .prepare(
+          `INSERT INTO revocation_events (page_id, owner_sub, old_epoch, new_epoch, reason, created_at)
+           VALUES (?, ?, ?, ?, 'token_rotated', ?)`
+        )
+        .run(existing.id, existing.ownerSub, oldEpoch, nextEpoch, now);
+    }
+
+    return {
+      page: this.getPageById(existing.id)!,
+      revokedEpochFrom: input.rotateToken ? oldEpoch : null
+    };
+  }
+
+  revokePage(input: {
+    pageId: string;
+    ownerSub: string;
+    now?: number;
+  }): { page: PageRecord; event: RevocationEventRecord } {
+    const now = input.now ?? Date.now();
+    const existing = this.getPageForOwner(input.pageId, input.ownerSub);
+    const oldEpoch = existing.revocationEpoch;
+    const newEpoch = oldEpoch + 1;
+
+    this.db
+      .prepare(
+        `UPDATE pages
+         SET visibility = 'private', share_token = NULL, revocation_epoch = ?,
+             revoked_at = ?, updated_at = ?
+         WHERE id = ? AND owner_sub = ?`
+      )
+      .run(newEpoch, now, now, existing.id, existing.ownerSub);
+
+    const res = this.db
+      .prepare(
+        `INSERT INTO revocation_events (page_id, owner_sub, old_epoch, new_epoch, reason, created_at)
+         VALUES (?, ?, ?, ?, 'manual_revoke', ?)`
+      )
+      .run(existing.id, existing.ownerSub, oldEpoch, newEpoch, now);
+
+    return {
+      page: this.getPageById(existing.id)!,
+      event: {
+        id: Number(res.lastInsertRowid),
+        pageId: existing.id,
+        ownerSub: existing.ownerSub,
+        oldEpoch,
+        newEpoch,
+        reason: "manual_revoke",
+        createdAt: now
+      }
+    };
+  }
+
+  deletePage(input: { pageId: string; ownerSub: string; now?: number }): { oldEpoch: number } {
+    const now = input.now ?? Date.now();
+    const existing = this.getPageForOwner(input.pageId, input.ownerSub);
+    const oldEpoch = existing.revocationEpoch;
+    const newEpoch = oldEpoch + 1;
+    const assets = this.listAssetsForPage(existing.id);
+
+    this.db
+      .prepare(
+        `UPDATE pages
+         SET status = 'deleted', visibility = 'private', share_token = NULL,
+             revocation_epoch = ?, revoked_at = ?, updated_at = ?
+         WHERE id = ? AND owner_sub = ?`
+      )
+      .run(newEpoch, now, now, existing.id, existing.ownerSub);
+
+    this.db
+      .prepare(`DELETE FROM assets WHERE page_id = ?`)
+      .run(existing.id);
+
+    this.db
+      .prepare(
+        `INSERT INTO revocation_events (page_id, owner_sub, old_epoch, new_epoch, reason, created_at)
+         VALUES (?, ?, ?, ?, 'page_deleted', ?)`
+      )
+      .run(existing.id, existing.ownerSub, oldEpoch, newEpoch, now);
+
+    for (const a of assets) {
+      const full = path.join(this.blobsDir, a.storageRelpath);
+      if (fs.existsSync(full)) {
+        fs.unlinkSync(full);
+      }
+    }
+    const pageDir = path.join(this.blobsDir, existing.id);
+    if (fs.existsSync(pageDir)) {
+      fs.rmSync(pageDir, { recursive: true, force: true });
+    }
+
+    return { oldEpoch };
+  }
+
+  addAsset(input: {
+    pageId: string;
+    ownerSub: string;
+    filename: string;
+    mimeType: AllowedRasterMime;
+    width: number;
+    height: number;
+    data: Buffer;
+    now?: number;
+  }): AssetRecord {
+    const now = input.now ?? Date.now();
+    const page = this.getPageForOwner(input.pageId, input.ownerSub);
+
+    const currentAssets = this.listAssetsForPage(page.id);
+    const replacing = currentAssets.find((a) => a.filename === input.filename);
+
+    const nextCount = replacing ? currentAssets.length : currentAssets.length + 1;
+    if (nextCount > this.config.maxAssetsPerPage) {
+      throw new StoreError(
+        413,
+        "QUOTA_ASSETS_COUNT_EXCEEDED",
+        `Asset count (${nextCount}) exceeds pilot limit (${this.config.maxAssetsPerPage} raster images per page)`
+      );
+    }
+
+    const existingTotalBytes = currentAssets.reduce(
+      (sum, a) => sum + (replacing && a.id === replacing.id ? 0 : a.sizeBytes),
+      0
+    );
+    const nextTotalBytes = existingTotalBytes + input.data.length;
+    if (nextTotalBytes > this.config.maxAssetsTotalBytes) {
+      throw new StoreError(
+        413,
+        "QUOTA_ASSETS_BYTES_EXCEEDED",
+        `Total asset size (${nextTotalBytes} bytes) exceeds pilot limit (${this.config.maxAssetsTotalBytes} bytes per page)`
+      );
+    }
+
+    const id = generateOpaqueId("as", 16);
+    const sha256 = crypto.createHash("sha256").update(input.data).digest("hex");
+    const relpath = path.join(page.id, `${id}.bin`);
+    const absPath = path.join(this.blobsDir, relpath);
+    fs.mkdirSync(path.dirname(absPath), { recursive: true });
+    const tmpPath = `${absPath}.tmp-${process.pid}-${Date.now()}`;
+    fs.writeFileSync(tmpPath, input.data);
+    fs.renameSync(tmpPath, absPath);
+
+    if (replacing) {
+      this.db.prepare(`DELETE FROM assets WHERE id = ?`).run(replacing.id);
+      const oldFull = path.join(this.blobsDir, replacing.storageRelpath);
+      if (fs.existsSync(oldFull)) fs.unlinkSync(oldFull);
+    }
+
+    this.db
+      .prepare(
+        `INSERT INTO assets (
+          id, page_id, owner_sub, filename, mime_type, size_bytes,
+          width, height, sha256, storage_relpath, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        page.id,
+        page.ownerSub,
+        input.filename,
+        input.mimeType,
+        input.data.length,
+        input.width,
+        input.height,
+        sha256,
+        relpath,
+        now
+      );
+
+    this.db
+      .prepare(`UPDATE pages SET revision = revision + 1, updated_at = ? WHERE id = ?`)
+      .run(now, page.id);
+
+    return this.getAssetById(id)!;
+  }
+
+  listAssetsForPage(pageId: string): AssetRecord[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM assets WHERE page_id = ? ORDER BY created_at ASC`)
+      .all(pageId) as Record<string, unknown>[];
+    return rows.map(mapAssetRow);
+  }
+
+  getAssetById(assetId: string): AssetRecord | null {
+    const row = this.db.prepare(`SELECT * FROM assets WHERE id = ?`).get(assetId) as
+      | Record<string, unknown>
+      | undefined;
+    return row ? mapAssetRow(row) : null;
+  }
+
+  readAssetBlob(asset: AssetRecord): Buffer | null {
+    const full = path.join(this.blobsDir, asset.storageRelpath);
+    if (!fs.existsSync(full)) return null;
+    return fs.readFileSync(full);
+  }
+
+  deleteAsset(input: { pageId: string; assetId: string; ownerSub: string; now?: number }): void {
+    const now = input.now ?? Date.now();
+    const page = this.getPageForOwner(input.pageId, input.ownerSub);
+    const asset = this.getAssetById(input.assetId);
+    if (!asset || asset.pageId !== page.id) {
+      throw new StoreError(404, "ASSET_NOT_FOUND", "Asset not found");
+    }
+    this.db.prepare(`DELETE FROM assets WHERE id = ?`).run(asset.id);
+    const full = path.join(this.blobsDir, asset.storageRelpath);
+    if (fs.existsSync(full)) fs.unlinkSync(full);
+    this.db
+      .prepare(`UPDATE pages SET revision = revision + 1, updated_at = ? WHERE id = ?`)
+      .run(now, page.id);
+  }
+
+  storageStats(): {
+    activePages: number;
+    unlistedPages: number;
+    totalAssets: number;
+    totalAssetBytes: number;
+    revocationEvents: number;
+    sqliteFileBytes: number;
+  } {
+    const now = Date.now();
+    const active = this.db
+      .prepare(`SELECT COUNT(*) AS c FROM pages WHERE status = 'active' AND expires_at > ?`)
+      .get(now) as { c: number };
+    const unlisted = this.db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM pages WHERE status = 'active' AND visibility = 'unlisted' AND expires_at > ?`
+      )
+      .get(now) as { c: number };
+    const assets = this.db
+      .prepare(`SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes), 0) AS b FROM assets`)
+      .get() as { c: number; b: number };
+    const rev = this.db
+      .prepare(`SELECT COUNT(*) AS c FROM revocation_events`)
+      .get() as { c: number };
+    const dbSize = fs.existsSync(this.dbPath) ? fs.statSync(this.dbPath).size : 0;
+
+    return {
+      activePages: Number(active.c),
+      unlistedPages: Number(unlisted.c),
+      totalAssets: Number(assets.c),
+      totalAssetBytes: Number(assets.b),
+      revocationEvents: Number(rev.c),
+      sqliteFileBytes: dbSize
+    };
+  }
+}
