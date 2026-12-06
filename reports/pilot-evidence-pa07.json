@@ -1,0 +1,160 @@
+{
+  "schema": "PagesArcanaInternalPilotEvidence/v1",
+  "version": "0.1.0",
+  "startedAt": "2026-12-06T04:37:24.016Z",
+  "finishedAt": "2026-12-06T04:37:25.210Z",
+  "environment": "development-host-dual-loopback-origins",
+  "origins": {
+    "apiOrigin": "http://127.0.0.1:38410",
+    "rendererOrigin": "http://127.0.0.1:38411"
+  },
+  "authArcanaJwksProbe": {
+    "status": "REACHABLE_COMPATIBLE",
+    "alg": "EdDSA",
+    "keyCount": 1
+  },
+  "publicBetaUploadsEnabled": false,
+  "summary": {
+    "passed": 12,
+    "total": 12,
+    "passRatePercent": 100,
+    "verdict": "PASS"
+  },
+  "scenarios": [
+    {
+      "id": "S01_synthetic_dashboard",
+      "description": "Publish synthetic dashboard with curated KPI/bar components and raster PNG across isolated origins",
+      "verdict": "PASS",
+      "durationMs": 54.62,
+      "details": "page=pg_4tYY7VAgISpiijIbRXDIqp7i, origin=http://127.0.0.1:38411, status=200"
+    },
+    {
+      "id": "S02_synthetic_report",
+      "description": "Publish synthetic analytical report with callout, timeline, and semantic table",
+      "verdict": "PASS",
+      "durationMs": 16.01,
+      "details": "page=pg_6PhsfwH_rPEM9jyetJMIIBoC, rendered_bytes=4992"
+    },
+    {
+      "id": "S03_synthetic_infographic",
+      "description": "Publish synthetic pure-CSS infographic with 2 bounded raster assets",
+      "verdict": "PASS",
+      "durationMs": 36.27,
+      "details": "page=pg_5Rl916Q70O_PS4Mcsa2lDh5s, assets=2, media_status=200"
+    },
+    {
+      "id": "S04_synthetic_prototype",
+      "description": "Publish synthetic static UI prototype using zero-JS details/summary disclosures",
+      "verdict": "PASS",
+      "durationMs": 18.44,
+      "details": "page=pg_UuY5i3ggIjG1S4yNSB8heXRt, zero_js_prototype=ok"
+    },
+    {
+      "id": "S05_xss_and_css_exfiltration",
+      "description": "Strip scripts, inline handlers, SVG, iframe, form, javascript: links, and CSS url() beacons with strict CSP",
+      "verdict": "PASS",
+      "durationMs": 18.38,
+      "details": "all 8 adversarial vectors neutralized; strict CSP+sandbox+CORP+COOP verified"
+    },
+    {
+      "id": "S06_revocation_html_media_cache",
+      "description": "Verify immediate 404 + no-store on HTML and media URLs plus render cache purge upon revocation",
+      "verdict": "PASS",
+      "durationMs": 45.84,
+      "details": "revocation_enforcement_rate=100% (HTML=404/no-store, media=404/no-store, cache=purged, stale_epoch=404)"
+    },
+    {
+      "id": "S07_scope_and_staff_isolation",
+      "description": "Enforce zero staff privileges for ordinary users, cross-account denial, and missing-scope refusal",
+      "verdict": "PASS",
+      "durationMs": 17.41,
+      "details": "forged_staff=403, cross_account=403, missing_scope=403"
+    },
+    {
+      "id": "S08_external_beta_gate",
+      "description": "Block external unallowlisted users from uploading while PUBLIC_BETA_UPLOADS_ENABLED=false",
+      "verdict": "PASS",
+      "durationMs": 2.8,
+      "details": "unallowlisted_external_user=403 EXTERNAL_BETA_NOT_OPEN"
+    },
+    {
+      "id": "S09_quota_html_css_limits",
+      "description": "Reject HTML > 128 KiB and CSS > 64 KiB with HTTP 413",
+      "verdict": "PASS",
+      "durationMs": 7.73,
+      "details": "html_128KiB+1=413, css_64KiB+1=413"
+    },
+    {
+      "id": "S10_quota_asset_count_bytes_and_format",
+      "description": "Reject SVG payload (415), 9th raster asset (413), and >2 MiB total assets (413)",
+      "verdict": "PASS",
+      "durationMs": 132.22,
+      "details": "svg_disguised=415, 9th_image=413, >2MiB_total=413"
+    },
+    {
+      "id": "S11_quota_active_pages_and_rate_limit",
+      "description": "Enforce 20 active pages/account limit (429) and sliding-window write rate limit (429 + Retry-After)",
+      "verdict": "PASS",
+      "durationMs": 494.03,
+      "details": "21st_active_page=429, rate_limit_429_triggered=true, retry_after=60s"
+    },
+    {
+      "id": "S12_custodium_mcp_roundtrip",
+      "description": "Execute Custodium search -> describe -> execute (create, share, render, revoke) over live HTTP",
+      "verdict": "PASS",
+      "durationMs": 21.05,
+      "details": "custodium_ops=10, page=pg_I2iP-knqVKWRDNbMpv5OBWEH, live_render_and_revoke=verified"
+    }
+  ],
+  "observedMetrics": {
+    "service": "pages-arcana",
+    "version": "0.1.0",
+    "commit": "dev",
+    "storage": {
+      "activePages": 29,
+      "unlistedPages": 6,
+      "totalAssets": 14,
+      "totalAssetBytes": 1536816,
+      "revocationEvents": 37,
+      "sqliteFileBytes": 4096
+    },
+    "runtime": {
+      "uptimeSeconds": 0,
+      "counters": {
+        "pages_created": 64,
+        "assets_uploaded": 14,
+        "cache_purges": 51,
+        "pages_shared_unlisted": 8,
+        "render_cache_misses": 6,
+        "render_cache_hits": 1,
+        "pages_revoked": 2,
+        "render_not_found_or_revoked": 2,
+        "media_revoked_or_not_found": 2,
+        "auth_denied_403": 4,
+        "quota_rejected": 5,
+        "asset_validation_rejected": 1,
+        "pages_deleted": 35,
+        "rate_limit_denied": 1
+      },
+      "renderLatencyMs": {
+        "samples": 8,
+        "p50": 0.92,
+        "p95": 8.567,
+        "p99": 8.567,
+        "max": 8.567
+      },
+      "processMemoryBytes": {
+        "rss": 187650048,
+        "heapUsed": 49597520,
+        "heapTotal": 110411776
+      }
+    }
+  },
+  "notMeasuredInLocalPilot": [
+    "production_subdomain_dns_and_tls",
+    "production_auth_arcana_client_enrollment",
+    "production_edge_cdn_purge_latency",
+    "multi_day_production_availability_slo",
+    "independent_aal_assessment_certificate"
+  ]
+}
