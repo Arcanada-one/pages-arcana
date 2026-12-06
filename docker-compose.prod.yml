@@ -1,0 +1,42 @@
+# Production compose stack for Pages Arcana.
+# Runs the Control API (127.0.0.1:3810) and Isolated Renderer (127.0.0.1:3811)
+# as two strictly separate HTTP origins behind separate reverse-proxy vhosts
+# (pages.arcanada.ai and pages-render.arcanada.ai), sharing the SQLite store,
+# in-process render cache invalidation, and runtime metrics.
+
+services:
+  pages-arcana:
+    container_name: pages-arcana
+    build:
+      context: .
+      args:
+        BUILD_SHA: "${BUILD_SHA:-dev}"
+    command: ["node", "dist/server.js"]
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      API_HOST: "0.0.0.0"
+      API_PORT: "3810"
+      RENDERER_HOST: "0.0.0.0"
+      RENDERER_PORT: "3811"
+      DATA_DIR: "/var/lib/pages-arcana"
+    ports:
+      - "127.0.0.1:3810:3810"
+      - "127.0.0.1:3811:3811"
+    volumes:
+      - pages_data:/var/lib/pages-arcana
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"Promise.all([fetch('http://127.0.0.1:3810/health'),fetch('http://127.0.0.1:3811/health')]).then(([a,b])=>{if(!a.ok||!b.ok)process.exit(1)}).catch(()=>process.exit(1))\""
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  pages_data:

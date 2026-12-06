@@ -1,4 +1,4 @@
-name: CI and Main-Only Verification
+name: CI and Main-Only Production Deploy
 
 on:
   push:
@@ -44,3 +44,44 @@ jobs:
 
       - name: High-severity dependency audit
         run: pnpm audit --audit-level=high
+
+  deploy:
+    name: Deploy to production via compose broker
+    needs: verify
+    runs-on: [self-hosted, Linux, X64, arcana-prod]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Sync broker checkout to verified main SHA
+        run: sudo -n /usr/local/sbin/arcanada-compose-broker pages-arcana sync "$GITHUB_SHA"
+
+      - name: Build container image with BUILD_SHA
+        run: sudo -n /usr/local/sbin/arcanada-compose-broker pages-arcana build
+
+      - name: Activate pages-arcana stack
+        run: sudo -n /usr/local/sbin/arcanada-compose-broker pages-arcana up
+
+      - name: Verify live API and Renderer health and commit SHA
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 15); do
+            api_ok=false
+            ren_ok=false
+            api_json="$(curl -fsS http://127.0.0.1:3810/health || true)"
+            ren_json="$(curl -fsS http://127.0.0.1:3811/health || true)"
+            if printf '%s' "$api_json" | grep -q "\"commit\":\"$GITHUB_SHA\""; then
+              api_ok=true
+            fi
+            if printf '%s' "$ren_json" | grep -q "\"commit\":\"$GITHUB_SHA\""; then
+              ren_ok=true
+            fi
+            if [ "$api_ok" = true ] && [ "$ren_ok" = true ]; then
+              echo "API health: $api_json"
+              echo "Renderer health: $ren_json"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Pages Arcana post-deploy health/commit check failed" >&2
+          sudo -n /usr/local/sbin/arcanada-compose-broker pages-arcana ps || true
+          sudo -n /usr/local/sbin/arcanada-compose-broker pages-arcana logs 100 || true
+          exit 1

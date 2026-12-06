@@ -118,7 +118,16 @@ export class AuthArcanaVerifier {
       const rawScopes = parseScopes(payload.scope ?? payload.scp);
       const tokenUse = typeof payload.token_use === "string" ? payload.token_use : "";
       const grantType = typeof payload.gty === "string" ? payload.gty : "";
-      const isM2mOps = tokenUse === "m2m" || grantType === "client_credentials";
+      const clientId =
+        typeof payload.azp === "string"
+          ? payload.azp
+          : typeof payload.client_id === "string"
+            ? payload.client_id
+            : null;
+      // Auth Arcana M2M client_credentials JWTs identify the service principal with sub === client_id.
+      const isClientPrincipal = Boolean(clientId && sub === clientId);
+      const isM2mOps =
+        tokenUse === "m2m" || grantType === "client_credentials" || isClientPrincipal;
 
       // Enforce strict scope allowlist: ignore any staff/admin/wildcard claims completely.
       const filteredScopes = new Set<PagesScope>();
@@ -138,12 +147,6 @@ export class AuthArcanaVerifier {
         );
       }
 
-      const clientId =
-        typeof payload.azp === "string"
-          ? payload.azp
-          : typeof payload.client_id === "string"
-            ? payload.client_id
-            : null;
       const delegatedAgent =
         Boolean(payload.act) ||
         Boolean(payload.delegated_agent) ||

@@ -180,6 +180,35 @@ describe("PA-02 Auth Arcana integration and scoped free entitlement", () => {
     expect([...principal.scopes]).toEqual(["pages:read", "pages:write"]);
   });
 
+  it("recognizes Auth Arcana client_credentials JWTs (sub === client_id) for ops metrics while denying interactive users", async () => {
+    const verifier = new AuthArcanaVerifier({
+      issuer,
+      jwksUri: `${issuer}/.well-known/jwks.json`,
+      audience,
+      localJwks
+    });
+
+    const m2mOpsJwt = await mintToken({
+      sub: "pages-arcana-ops-m2m",
+      client_id: "pages-arcana-ops-m2m",
+      scope: "pages:ops.read"
+    });
+    const opsPrincipal = await verifier.verifyAuthorizationHeader(`Bearer ${m2mOpsJwt}`);
+    expect(opsPrincipal.entitlementTier).toBe("ops_m2m");
+    expect(opsPrincipal.scopes.has("pages:ops.read")).toBe(true);
+    expect(opsPrincipal.staffPrivilegesGranted).toBe(false);
+
+    const interactiveWithOpsJwt = await mintToken({
+      sub: "user-uuid-1234",
+      client_id: "pages-arcana-web",
+      scope: "pages:read pages:ops.read"
+    });
+    const userPrincipal = await verifier.verifyAuthorizationHeader(`Bearer ${interactiveWithOpsJwt}`);
+    expect(userPrincipal.entitlementTier).toBe("free_pilot");
+    expect(userPrincipal.scopes.has("pages:ops.read")).toBe(false);
+    expect(userPrincipal.scopes.has("pages:read")).toBe(true);
+  });
+
   it("refuses configuration where renderer and API share the same origin", () => {
     expect(() =>
       loadConfig({

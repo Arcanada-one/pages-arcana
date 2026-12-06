@@ -9,8 +9,10 @@ COPY mcp ./mcp
 RUN pnpm build
 
 FROM node:24-alpine AS runtime
+ARG BUILD_SHA=dev
 WORKDIR /app
 ENV NODE_ENV=production
+ENV BUILD_COMMIT=$BUILD_SHA
 RUN corepack enable && addgroup -S pages && adduser -S pages -G pages
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile

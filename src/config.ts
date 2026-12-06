@@ -36,6 +36,7 @@ const ConfigSchema = z.object({
 
   // Optional edge/CDN cache purge webhook on revocation
   cachePurgeHookUrl: z.string().optional().default(""),
+  cachePurgeHookAuthToken: z.string().optional().default(""),
 
   // Render cache settings
   renderCacheMaxEntries: z.coerce.number().int().positive().default(500)
@@ -75,6 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     rateLimitWritesPerMin: env.RATE_LIMIT_WRITES_PER_MIN,
     rateLimitUploadsPerMin: env.RATE_LIMIT_UPLOADS_PER_MIN,
     cachePurgeHookUrl: env.CACHE_PURGE_HOOK_URL,
+    cachePurgeHookAuthToken: env.CACHE_PURGE_HOOK_AUTH_TOKEN,
     renderCacheMaxEntries: env.RENDER_CACHE_MAX_ENTRIES
   });
 

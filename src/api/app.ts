@@ -260,23 +260,51 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     return verifier.verifyAuthorizationHeader(request.headers.authorization);
   }
 
-  async function notifyPurge(pageId: string, oldEpoch: number): Promise<void> {
+  function collectUnlistedUrls(page: PageRecord | null | undefined, assets: AssetRecord[]): string[] {
+    if (!page || !page.shareToken) return [];
+    const renderer = config.rendererOrigin.replace(/\/+$/, "");
+    const urls = [`${renderer}/v/${page.shareToken}`];
+    for (const a of assets) {
+      urls.push(`${renderer}/v/${page.shareToken}/e/${page.revocationEpoch}/assets/${a.id}`);
+    }
+    return urls;
+  }
+
+  async function notifyPurge(pageId: string, oldEpoch: number, purgeUrls: string[] = []): Promise<void> {
     metrics.inc("cache_purges");
     if (cachePurger) {
       await cachePurger.purgePage(pageId, oldEpoch);
     }
     if (config.cachePurgeHookUrl) {
       try {
-        await fetch(config.cachePurgeHookUrl, {
+        const headers: Record<string, string> = { "content-type": "application/json" };
+        if (config.cachePurgeHookAuthToken) {
+          headers.authorization = `Bearer ${config.cachePurgeHookAuthToken}`;
+        }
+        const isCloudflarePurge = /\/zones\/[^/]+\/purge_cache\/?$/i.test(config.cachePurgeHookUrl);
+        if (isCloudflarePurge && purgeUrls.length === 0) {
+          return;
+        }
+        const body = isCloudflarePurge
+          ? JSON.stringify({ files: purgeUrls })
+          : JSON.stringify({
+              pageId,
+              oldEpoch,
+              tag: `page:${pageId}:epoch:${oldEpoch}`,
+              urls: purgeUrls,
+              timestamp: new Date().toISOString()
+            });
+        const resp = await fetch(config.cachePurgeHookUrl, {
           method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            pageId,
-            oldEpoch,
-            tag: `page:${pageId}:epoch:${oldEpoch}`,
-            timestamp: new Date().toISOString()
-          })
+          headers,
+          body,
+          signal: AbortSignal.timeout(5000)
         });
+        if (resp.ok) {
+          metrics.inc("cache_purge_hook_ok");
+        } else {
+          metrics.inc("cache_purge_hook_errors");
+        }
       } catch {
         metrics.inc("cache_purge_hook_errors");
       }
@@ -303,6 +331,7 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       commit: BUILD_COMMIT,
       rendererOrigin: config.rendererOrigin,
       publicBetaUploadsEnabled: config.publicBetaUploadsEnabled,
+      cachePurgeHookConfigured: Boolean(config.cachePurgeHookUrl),
       activePages: stats.activePages
     };
   });
@@ -423,21 +452,24 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       ownerSub: principal.sub,
       ...body
     });
+    const updatedAssets = store.listAssetsForPage(updated.id);
     metrics.inc("pages_updated");
-    await notifyPurge(updated.id, updated.revocationEpoch);
-    return serializePage(updated, store.listAssetsForPage(updated.id), config);
+    await notifyPurge(updated.id, updated.revocationEpoch, collectUnlistedUrls(updated, updatedAssets));
+    return serializePage(updated, updatedAssets, config);
   });
 
   // Delete page & assets immediately
   app.delete<{ Params: { pageId: string } }>("/api/v1/pages/:pageId", async (request) => {
     const principal = await authenticate(request);
     entitlementResolver.requireScope(principal, "pages:write");
+    const existing = store.getPageForOwner(request.params.pageId, principal.sub);
+    const purgeUrls = collectUnlistedUrls(existing, store.listAssetsForPage(existing.id));
     const { oldEpoch } = store.deletePage({
       pageId: request.params.pageId,
       ownerSub: principal.sub
     });
     metrics.inc("pages_deleted");
-    await notifyPurge(request.params.pageId, oldEpoch);
+    await notifyPurge(request.params.pageId, oldEpoch, purgeUrls);
     return { deleted: true, pageId: request.params.pageId, invalidatedEpoch: oldEpoch };
   });
 
@@ -460,6 +492,10 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       });
     }
 
+    const beforeShare = store.getPageForOwner(request.params.pageId, principal.sub);
+    const beforeAssets = store.listAssetsForPage(beforeShare.id);
+    const prevUrls = collectUnlistedUrls(beforeShare, beforeAssets);
+
     const { page, revokedEpochFrom } = store.setSharing({
       pageId: request.params.pageId,
       ownerSub: principal.sub,
@@ -468,7 +504,7 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       ttlDays: body.ttlDays
     });
     if (revokedEpochFrom !== null) {
-      await notifyPurge(page.id, revokedEpochFrom);
+      await notifyPurge(page.id, revokedEpochFrom, prevUrls);
     }
     metrics.inc(body.visibility === "unlisted" ? "pages_shared_unlisted" : "pages_set_private");
     return serializePage(page, store.listAssetsForPage(page.id), config);
@@ -479,12 +515,15 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     const principal = await authenticate(request);
     entitlementResolver.requireScope(principal, "pages:share");
 
+    const beforeRevoke = store.getPageForOwner(request.params.pageId, principal.sub);
+    const prevUrls = collectUnlistedUrls(beforeRevoke, store.listAssetsForPage(beforeRevoke.id));
+
     const { page, event } = store.revokePage({
       pageId: request.params.pageId,
       ownerSub: principal.sub
     });
     metrics.inc("pages_revoked");
-    await notifyPurge(page.id, event.oldEpoch);
+    await notifyPurge(page.id, event.oldEpoch, prevUrls);
 
     return {
       revoked: true,
@@ -530,7 +569,7 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     metrics.inc("assets_uploaded");
 
     const page = store.getPageForOwner(request.params.pageId, principal.sub);
-    await notifyPurge(page.id, page.revocationEpoch);
+    await notifyPurge(page.id, page.revocationEpoch, collectUnlistedUrls(page, store.listAssetsForPage(page.id)));
 
     return reply.code(201).send({
       id: asset.id,
@@ -572,13 +611,14 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       const principal = await authenticate(request);
       entitlementResolver.requireScope(principal, "pages:write");
       const page = store.getPageForOwner(request.params.pageId, principal.sub);
+      const prevUrls = collectUnlistedUrls(page, store.listAssetsForPage(page.id));
       store.deleteAsset({
         pageId: page.id,
         assetId: request.params.assetId,
         ownerSub: principal.sub
       });
       metrics.inc("assets_deleted");
-      await notifyPurge(page.id, page.revocationEpoch);
+      await notifyPurge(page.id, page.revocationEpoch, prevUrls);
       return { deleted: true, pageId: page.id, assetId: request.params.assetId };
     }
   );

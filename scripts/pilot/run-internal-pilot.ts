@@ -13,6 +13,7 @@ import { createRendererApp } from "../../src/renderer/app.js";
 import { createFetchPagesClient } from "../../mcp/server.js";
 import { CustodiumPagesAdapter } from "../../mcp/custodium-adapter.js";
 import { SERVICE_VERSION } from "../../src/version.js";
+import { runLivePilot } from "./run-live-pilot.js";
 
 // Minimal valid 1x1 PNG (67 bytes)
 const TINY_PNG = Buffer.from(
@@ -44,6 +45,10 @@ interface ScenarioResult {
 }
 
 async function main() {
+  if (process.env.PILOT_LIVE_MODE === "true") {
+    await runLivePilot();
+    return;
+  }
   const startedAt = new Date().toISOString();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pages-arcana-pilot-"));
 
