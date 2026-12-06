@@ -30,6 +30,7 @@ export interface ApiAppDependencies {
   verifier: AuthArcanaVerifier;
   metrics: PilotMetrics;
   cachePurger?: CachePurgeNotifier;
+  now?: () => number;
 }
 
 export const CURATED_COMPONENT_CATALOG = [
@@ -235,6 +236,7 @@ ${gscMeta}${ga4Tag}  <title>Pages Arcana — Isolated HTML/CSS Artifact Publishi
 
 export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
   const { config, store, verifier, metrics, cachePurger } = deps;
+  const now = deps.now ?? (() => Date.now());
   const entitlementResolver = new EntitlementResolver(config);
   const rateLimiter = new SlidingWindowRateLimiter(60_000);
 
@@ -434,6 +436,36 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       usage: {
         activePages,
         remainingPages: Math.max(0, config.maxActivePagesPerAccount - activePages)
+      }
+    };
+  });
+
+  // Producer-owned versioned Custodium personal read contract (PA-05 C126/C261):
+  // root sub derived from verified principal.sub, closed allowlist envelope, no-store, read-only.
+  app.get("/api/v1/custodium/entitlement", async (request, reply) => {
+    const principal = await authenticate(request);
+    entitlementResolver.requireScope(principal, "pages:read");
+    if (typeof principal.sub !== "string" || principal.sub.length < 1 || principal.sub.length > 256) {
+      throw new AuthError(401, "AUTH_INVALID_SUBJECT", "Verified subject must be 1-256 characters");
+    }
+    const entitlement = entitlementResolver.resolve(principal);
+    const activePages = store.countActivePagesForOwner(principal.sub, now());
+    const maxActivePagesPerAccount = entitlement.limits.maxActivePagesPerAccount;
+    reply.header("Cache-Control", "no-store");
+    reply.header("Vary", "Authorization");
+    return {
+      schema: "pages.custodium-entitlement/1" as const,
+      sub: principal.sub,
+      entitlement: {
+        sub: principal.sub,
+        tier: entitlement.tier,
+        limits: {
+          maxActivePagesPerAccount
+        }
+      },
+      usage: {
+        activePages,
+        remainingPages: Math.max(0, maxActivePagesPerAccount - activePages)
       }
     };
   });
