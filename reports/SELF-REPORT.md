@@ -18,7 +18,7 @@
 
 ## Autonomy State
 
-- **Target level:** `AAL-2`
+- **Target level:** `AAL-3` (DEUS-Arcana D69)
 - **Demonstrated level:** `NOT_MEASURED` (no current independent assessment certificate)
 - **Authorized level cap:** `AAL-2`
 

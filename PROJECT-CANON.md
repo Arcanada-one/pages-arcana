@@ -35,7 +35,7 @@ Standard: ProjectCanon/v1.
 
 | Field | Value |
 |---|---|
-| target_level | AAL-2 |
+| target_level | AAL-3 (DEUS-Arcana D69, letter 6be52315) |
 | demonstrated_level | NOT_MEASURED (no current independent assessment certificate) |
 | authorized_level_cap | AAL-2 |
 
@@ -115,3 +115,4 @@ Every reported value names its measurement source and timestamp. Missing, stale,
 |---|---|---|---|
 | r1 | 2026-12-06 | Arcana-SWE | Initial ProjectCanon/v1 bootstrap for Pages Arcana |
 | r2 | 2026-12-06 | Arcana-SWE | Recorded internal pilot measurements, MCP conformance, and PAUSED_SAFE beta admission gate |
+| r3 | 2026-12-06 | Arcana-SWE | target_level AAL-3 per DEUS-Arcana D69; cap stays AAL-2, demonstrated NOT_MEASURED; provenance of r1-r2 commits under review (no Work-Item trailers) |

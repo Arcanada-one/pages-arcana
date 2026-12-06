@@ -6,7 +6,7 @@
   "commit": "b9b4822f3d386ff69d20c0b3557f943823611aa5",
   "status": "building",
   "autonomy": {
-    "target_level": "AAL-2",
+    "target_level": "AAL-3",
     "demonstrated_level": "NOT_MEASURED",
     "authorized_level_cap": "AAL-2",
     "certificate": null,
