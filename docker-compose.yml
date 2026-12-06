@@ -1,7 +1,7 @@
 services:
   pages-api:
     build: .
-    command: ["node", "dist/api/main.js"]
+    command: ["node", "dist/src/api/main.js"]
     environment:
       NODE_ENV: production
       API_HOST: "0.0.0.0"
@@ -21,7 +21,7 @@ services:
 
   pages-renderer:
     build: .
-    command: ["node", "dist/renderer/main.js"]
+    command: ["node", "dist/src/renderer/main.js"]
     environment:
       NODE_ENV: production
       RENDERER_HOST: "0.0.0.0"

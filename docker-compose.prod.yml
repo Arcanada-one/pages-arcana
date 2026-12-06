@@ -11,7 +11,7 @@ services:
       context: .
       args:
         BUILD_SHA: "${BUILD_SHA:-dev}"
-    command: ["node", "dist/server.js"]
+    command: ["node", "dist/src/server.js"]
     env_file:
       - .env
     environment:

@@ -21,4 +21,4 @@ COPY --from=builder /app/mcp ./mcp
 RUN mkdir -p /var/lib/pages-arcana && chown -R pages:pages /var/lib/pages-arcana /app
 USER pages
 EXPOSE 3810 3811
-CMD ["node", "dist/server.js"]
+CMD ["node", "dist/src/server.js"]
