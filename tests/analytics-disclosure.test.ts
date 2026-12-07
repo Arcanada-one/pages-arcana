@@ -12,7 +12,7 @@ import { createApiApp } from "../src/api/app.js";
 import { createRendererApp } from "../src/renderer/app.js";
 import type { PageViewPayload } from "../src/analytics/ga4-mp.js";
 
-describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect, and zero-JS renderer MP tracking", () => {
+describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-Privacy Disclosure, Decline redirect, and zero-JS renderer MP tracking", () => {
   let tmpDir: string;
   let privateKey: KeyLike;
   let localJwks: JSONWebKeySet;
@@ -43,7 +43,7 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
       .sign(privateKey);
   }
 
-  it("renders separate /en/ and /ru/ landing pages, switchers, /.well-known/visitor-locale, GA4, GSC, strict CSP, /decline 302, robots.txt, and sitemap.xml on API origin", async () => {
+  it("renders separate /en/, /ru/, and /zh-Hans/ landing pages, switchers, /.well-known/visitor-locale, GA4, GSC, strict CSP with /landing.css, /decline 302, robots.txt, and sitemap.xml on API origin", async () => {
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "api-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
@@ -94,6 +94,30 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     expect(rootRuAccept.headers.location).toBe("/ru/");
     expect(rootRuAccept.headers["x-visitor-country"]).toBe("DE");
 
+    // zh-Hans IP country detection (CN/TW/HK/MO/SG) and Accept-Language zh*
+    for (const cc of ["CN", "TW", "HK", "MO", "SG"]) {
+      const rootZhCountry = await api.inject({
+        method: "GET",
+        url: "/",
+        headers: { "cf-ipcountry": cc, "accept-language": "en-US,en;q=0.9" }
+      });
+      expect(rootZhCountry.statusCode).toBe(302);
+      expect(rootZhCountry.headers.location).toBe("/zh-Hans/");
+      expect(rootZhCountry.headers["x-visitor-country"]).toBe(cc);
+      expect(rootZhCountry.headers["x-selected-language"]).toBe("zh-Hans");
+      expect(rootZhCountry.headers["content-language"]).toBe("zh-Hans");
+      expect(rootZhCountry.headers["set-cookie"]).toBeUndefined();
+    }
+
+    const rootZhAccept = await api.inject({
+      method: "GET",
+      url: "/",
+      headers: { "cf-ipcountry": "US", "accept-language": "zh-CN,zh;q=0.9,en;q=0.5" }
+    });
+    expect(rootZhAccept.statusCode).toBe(302);
+    expect(rootZhAccept.headers.location).toBe("/zh-Hans/");
+    expect(rootZhAccept.headers["x-visitor-country"]).toBe("US");
+
     // Trailing slash canonical redirects
     const enNoSlash = await api.inject({ method: "GET", url: "/en" });
     expect(enNoSlash.statusCode).toBe(301);
@@ -101,6 +125,12 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     const ruNoSlash = await api.inject({ method: "GET", url: "/ru" });
     expect(ruNoSlash.statusCode).toBe(301);
     expect(ruNoSlash.headers.location).toBe("/ru/");
+    const zhNoSlash = await api.inject({ method: "GET", url: "/zh-Hans" });
+    expect(zhNoSlash.statusCode).toBe(301);
+    expect(zhNoSlash.headers.location).toBe("/zh-Hans/");
+    const zhLower = await api.inject({ method: "GET", url: "/zh-hans" });
+    expect(zhLower.statusCode).toBe(301);
+    expect(zhLower.headers.location).toBe("/zh-Hans/");
 
     // Same-origin GET & HEAD /.well-known/visitor-locale
     const localeGet = await api.inject({
@@ -119,10 +149,23 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     expect(localeJson).toEqual({
       country: "RU",
       language: "ru",
-      supportedLanguages: ["en", "ru"],
+      supportedLanguages: ["en", "ru", "zh-Hans"],
       source: "country"
     });
     expect(JSON.stringify(localeJson)).not.toContain("ip");
+
+    const localeZh = await api.inject({
+      method: "GET",
+      url: "/.well-known/visitor-locale",
+      headers: { "cf-ipcountry": "SG", "accept-language": "en-US" }
+    });
+    expect(localeZh.statusCode).toBe(200);
+    expect(localeZh.json()).toEqual({
+      country: "SG",
+      language: "zh-Hans",
+      supportedLanguages: ["en", "ru", "zh-Hans"],
+      source: "country"
+    });
 
     const localeHead = await api.inject({
       method: "HEAD",
@@ -145,21 +188,55 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     expect(landingEn.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/en/">');
     expect(landingEn.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
     expect(landingEn.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/">');
     expect(landingEn.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingEn.body).toContain('<link rel="stylesheet" href="/landing.css">');
     expect(landingEn.body).toContain('<script src="/site-ui.js"></script>');
+    expect(landingEn.body).not.toContain("<style>");
     expect(landingEn.body).toContain("https://www.googletagmanager.com/gtag/js?id=G-T6YF9YN75K");
     expect(landingEn.body).toContain('<script defer src="/ga-init.js"></script>');
     expect(landingEn.body).toContain('<meta name="google-site-verification" content="gsc-verify-token-example">');
     expect(landingEn.body).not.toContain("top-secret-mp-key-never-leak");
     expect(landingEn.body).toContain('data-lang-switch="en"');
     expect(landingEn.body).toContain('data-lang-switch="ru"');
+    expect(landingEn.body).toContain('data-lang-switch="zh-Hans"');
     expect(landingEn.body).toContain("data-theme-toggle");
 
-    // Strict CSP allowing first-party /site-ui.js & gtag.js without unsafe-inline scripts
+    // Strict CSP allowing first-party /landing.css, /site-ui.js & gtag.js with ZERO unsafe-inline
     const csp = String(landingEn.headers["content-security-policy"]);
     expect(csp).toContain("script-src 'self' https://www.googletagmanager.com");
+    expect(csp).toContain("style-src 'self'");
     expect(csp).toContain("connect-src 'self' https://*.google-analytics.com");
-    expect(csp).not.toContain("script-src 'unsafe-inline'");
+    expect(csp).not.toContain("unsafe-inline");
+
+    // Standalone <footer> outside <main> + Arcanada slogan + ecosystem card link
+    expect(landingEn.body.indexOf("</main>")).toBeGreaterThan(0);
+    expect(landingEn.body.indexOf('<footer class="site-footer">')).toBeGreaterThan(landingEn.body.indexOf("</main>"));
+    expect(landingEn.body).toContain("One human life matters");
+    expect(landingEn.body).toContain('href="https://arcanada.ai/en/ecosystem/pages-arcana"');
+
+    // How to use (HTTP API + Custodium MCP), 8 components, and pilot limits
+    expect(landingEn.body).toContain("POST /api/v1/pages");
+    expect(landingEn.body).toContain("POST /api/v1/pages/:id/share");
+    expect(landingEn.body).toContain("POST /api/v1/pages/:id/revoke");
+    expect(landingEn.body).toContain("pages.artifact.publish/1");
+    for (const tag of [
+      "&lt;pa-kpi-grid&gt;",
+      "&lt;pa-metric&gt;",
+      "&lt;pa-callout&gt;",
+      "&lt;pa-bar-chart&gt;",
+      "&lt;pa-bar&gt;",
+      "&lt;pa-timeline&gt;",
+      "&lt;pa-milestone&gt;",
+      "&lt;pa-badge&gt;"
+    ]) {
+      expect(landingEn.body).toContain(tag);
+    }
+    expect(landingEn.body).toContain("128 KiB");
+    expect(landingEn.body).toContain("64 KiB");
+    expect(landingEn.body).toContain("8 images / 2 MiB");
+    expect(landingEn.body).toContain("20 active pages");
+    expect(landingEn.body).toContain("7d TTL");
 
     // EN page has EN disclosure and ZERO Cyrillic/Russian text
     expect(landingEn.body).toContain("complete absence of privacy and confidentiality");
@@ -177,13 +254,46 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     expect(landingRu.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/ru/">');
     expect(landingRu.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
     expect(landingRu.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/">');
     expect(landingRu.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingRu.body).toContain('<link rel="stylesheet" href="/landing.css">');
     expect(landingRu.body).toContain('<script src="/site-ui.js"></script>');
+    expect(landingRu.body).toContain("Жизнь одного человека имеет значение");
+    expect(landingRu.body).toContain('href="https://arcanada.ai/ru/ecosystem/pages-arcana"');
     expect(landingRu.body).toContain("полным отсутствием приватности и конфиденциальности");
     expect(landingRu.body).toContain("контактами/друзьями");
     expect(landingRu.body).toContain('href="/decline">Отказаться и уйти</a>');
     expect(landingRu.body).not.toContain("complete absence of privacy and confidentiality");
     expect(landingRu.body).not.toContain("Decline and leave");
+
+    // /zh-Hans/ — strictly Simplified Chinese only, reciprocal hreflang, canonical, switchers, no mixed EN/RU disclosure
+    const landingZh = await api.inject({ method: "GET", url: "/zh-Hans/" });
+    expect(landingZh.statusCode).toBe(200);
+    expect(landingZh.headers["content-language"]).toBe("zh-Hans");
+    expect(landingZh.headers["set-cookie"]).toBeUndefined();
+    expect(landingZh.body).toContain('<html lang="zh-Hans" data-page-lang="zh-Hans">');
+    expect(landingZh.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/zh-Hans/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingZh.body).toContain("每一个人的生命都至关重要");
+    expect(landingZh.body).toContain('href="https://arcanada.ai/zh-Hans/ecosystem/pages-arcana"');
+    expect(landingZh.body).toContain("完全不提供隐私与保密性保障");
+    expect(landingZh.body).toContain('href="/decline">拒绝并离开</a>');
+    expect(landingZh.body).not.toMatch(/[А-Яа-яЁё]/);
+    expect(landingZh.body).not.toContain("complete absence of privacy and confidentiality");
+    expect(landingZh.body).not.toContain("Decline and leave");
+
+    // External /landing.css (calm neutral decline button — no loud red)
+    const landingCss = await api.inject({ method: "GET", url: "/landing.css" });
+    expect(landingCss.statusCode).toBe(200);
+    expect(landingCss.headers["content-type"]).toContain("text/css");
+    expect(landingCss.headers["set-cookie"]).toBeUndefined();
+    expect(landingCss.body).toContain(".site-footer");
+    expect(landingCss.body).toContain(".btn-decline");
+    expect(landingCss.body).not.toContain("#dc2626");
+    expect(landingCss.body).not.toContain("#b91c1c");
 
     // First-party /site-ui.js
     const siteUi = await api.inject({ method: "GET", url: "/site-ui.js" });
@@ -192,6 +302,7 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     expect(siteUi.headers["set-cookie"]).toBeUndefined();
     expect(siteUi.body).toContain("pages_arcana_theme");
     expect(siteUi.body).toContain("pages_arcana_lang");
+    expect(siteUi.body).toContain("zh-Hans");
     expect(siteUi.body).toContain("prefers-color-scheme: light");
 
     // First-party /ga-init.js
@@ -220,6 +331,8 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     expect(sitemap.statusCode).toBe(200);
     expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/en/</loc>");
     expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/ru/</loc>");
+    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/zh-Hans/</loc>");
+    expect(sitemap.body).toContain('hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/"');
     expect(sitemap.body).not.toContain("<loc>https://pages.arcanada.ai/</loc>");
   });
 

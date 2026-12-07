@@ -25,6 +25,7 @@ import {
   resolveVisitorLocale,
   SUPPORTED_LANGS
 } from "./landing.js";
+import { buildLandingCss } from "./landing-styles.js";
 
 export interface CachePurgeNotifier {
   purgePage(pageId: string, oldEpoch: number): void | Promise<void>;
@@ -186,10 +187,10 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     reply.header("Cross-Origin-Resource-Policy", "same-origin");
     reply.header("X-Frame-Options", "DENY");
     const pathname = request.url.split("?", 1)[0] ?? request.url;
-    if (pathname === "/en/" || pathname === "/ru/") {
+    if (pathname === "/en/" || pathname === "/ru/" || pathname === "/zh-Hans/") {
       const landingCsp = config.ga4MeasurementId
-        ? "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-        : "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+        ? "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        : "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
       reply.header("Content-Security-Policy", landingCsp);
       reply.header("Cache-Control", "public, max-age=60");
     } else if (pathname === "/") {
@@ -200,12 +201,16 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       reply.header("Cache-Control", "private, no-store");
       reply.header("Vary", "CF-IPCountry, Accept-Language");
     } else if (
+      pathname === "/landing.css" ||
       pathname === "/site-ui.js" ||
       pathname === "/ga-init.js" ||
       pathname === "/robots.txt" ||
       pathname === "/sitemap.xml" ||
       pathname === "/en" ||
-      pathname === "/ru"
+      pathname === "/ru" ||
+      pathname === "/zh-Hans" ||
+      pathname === "/zh-hans" ||
+      pathname === "/zh-hans/"
     ) {
       reply.header("Cache-Control", "public, max-age=300");
     } else {
@@ -339,8 +344,11 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
   // Canonical trailing-slash redirects for localized landing routes
   app.get("/en", async (_request, reply) => reply.code(301).redirect("/en/"));
   app.get("/ru", async (_request, reply) => reply.code(301).redirect("/ru/"));
+  app.get("/zh-Hans", async (_request, reply) => reply.code(301).redirect("/zh-Hans/"));
+  app.get("/zh-hans", async (_request, reply) => reply.code(301).redirect("/zh-Hans/"));
+  app.get("/zh-hans/", async (_request, reply) => reply.code(301).redirect("/zh-Hans/"));
 
-  // Single-language localized landing pages (strictly EN on /en/, strictly RU on /ru/, no Set-Cookie)
+  // Single-language localized landing pages (strictly EN on /en/, RU on /ru/, zh-Hans on /zh-Hans/, no Set-Cookie)
   app.get("/en/", async (_request, reply) => {
     reply.header("Content-Language", "en");
     reply.type("text/html; charset=utf-8");
@@ -351,6 +359,18 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     reply.header("Content-Language", "ru");
     reply.type("text/html; charset=utf-8");
     return buildLandingHtml(config, "ru");
+  });
+
+  app.get("/zh-Hans/", async (_request, reply) => {
+    reply.header("Content-Language", "zh-Hans");
+    reply.type("text/html; charset=utf-8");
+    return buildLandingHtml(config, "zh-Hans");
+  });
+
+  // External landing stylesheet (strict CSP: style-src 'self', zero unsafe-inline)
+  app.get("/landing.css", async (_request, reply) => {
+    reply.type("text/css; charset=utf-8");
+    return buildLandingCss();
   });
 
   // Same-origin IP-based visitor locale endpoint (§3A): GET & HEAD, private no-store, no Set-Cookie, no raw IP
@@ -414,22 +434,29 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     const apiOrigin = config.apiOrigin.replace(/\/+$/, "");
     const enUrl = escapeHtml(`${apiOrigin}/en/`);
     const ruUrl = escapeHtml(`${apiOrigin}/ru/`);
+    const zhUrl = escapeHtml(`${apiOrigin}/zh-Hans/`);
+    const alternateBlock = `    <xhtml:link rel="alternate" hreflang="en" href="${enUrl}" />
+    <xhtml:link rel="alternate" hreflang="ru" href="${ruUrl}" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${zhUrl}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${enUrl}" />`;
     reply.type("application/xml; charset=utf-8");
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>${enUrl}</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="${enUrl}" />
-    <xhtml:link rel="alternate" hreflang="ru" href="${ruUrl}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${enUrl}" />
+${alternateBlock}
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>${ruUrl}</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="${enUrl}" />
-    <xhtml:link rel="alternate" hreflang="ru" href="${ruUrl}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${enUrl}" />
+${alternateBlock}
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${zhUrl}</loc>
+${alternateBlock}
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
