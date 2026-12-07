@@ -247,12 +247,19 @@ describe("PA-03 Page and asset API, quotas, private default, revocable unlisted 
     expect(a3.json().error).toBe("QUOTA_ASSETS_COUNT_EXCEEDED");
   });
 
-  it("serves public landing stub without non-working CTA and restricts /api/v1/metrics to M2M ops scope", async () => {
+  it("redirects bare / to localized landing stub without non-working CTA and restricts /api/v1/metrics to M2M ops scope", async () => {
     const app = makeApp();
-    const landing = await app.inject({ method: "GET", url: "/" });
+    const root = await app.inject({ method: "GET", url: "/" });
+    expect(root.statusCode).toBe(302);
+    expect(root.headers.location).toBe("/en/");
+    expect(root.headers["cache-control"]).toBe("private, no-store");
+    expect(root.headers["set-cookie"]).toBeUndefined();
+
+    const landing = await app.inject({ method: "GET", url: "/en/" });
     expect(landing.statusCode).toBe(200);
     expect(landing.body).toContain("In Development");
-    expect(landing.headers["content-security-policy"]).toContain("script-src 'none'");
+    expect(landing.headers["content-security-policy"]).toContain("script-src 'self'");
+    expect(landing.headers["content-security-policy"]).not.toContain("script-src 'unsafe-inline'");
 
     const userToken = await mint("user-a", "pages:read pages:write pages:share");
     const deniedMetrics = await app.inject({

@@ -43,7 +43,7 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
       .sign(privateKey);
   }
 
-  it("renders GA4 gtag.js, GSC meta tag, strict CSP, EN/RU no-privacy disclosure, /decline 302, robots.txt, and sitemap.xml on API origin", async () => {
+  it("renders separate /en/ and /ru/ landing pages, switchers, /.well-known/visitor-locale, GA4, GSC, strict CSP, /decline 302, robots.txt, and sitemap.xml on API origin", async () => {
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "api-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
@@ -63,27 +63,136 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
     const metrics = new PilotMetrics();
     const api = createApiApp({ config, store, verifier, metrics });
 
-    const landing = await api.inject({ method: "GET", url: "/" });
-    expect(landing.statusCode).toBe(200);
-    expect(landing.body).toContain("https://www.googletagmanager.com/gtag/js?id=G-T6YF9YN75K");
-    expect(landing.body).toContain('<script defer src="/ga-init.js"></script>');
-    expect(landing.body).toContain('<meta name="google-site-verification" content="gsc-verify-token-example">');
-    expect(landing.body).not.toContain("top-secret-mp-key-never-leak");
+    // Bare GET / redirects based on CF-IPCountry -> Accept-Language -> fallback en
+    const rootDefault = await api.inject({ method: "GET", url: "/" });
+    expect(rootDefault.statusCode).toBe(302);
+    expect(rootDefault.headers.location).toBe("/en/");
+    expect(rootDefault.headers["cache-control"]).toBe("private, no-store");
+    expect(rootDefault.headers.vary).toBe("CF-IPCountry, Accept-Language");
+    expect(rootDefault.headers["x-selected-language"]).toBe("en");
+    expect(rootDefault.headers["content-language"]).toBe("en");
+    expect(rootDefault.headers["set-cookie"]).toBeUndefined();
 
-    // Strict CSP allowing gtag.js & GA4 collect without unsafe-inline scripts
-    const csp = String(landing.headers["content-security-policy"]);
+    const rootRuCountry = await api.inject({
+      method: "GET",
+      url: "/",
+      headers: { "cf-ipcountry": "kz", "accept-language": "en-US,en;q=0.9" }
+    });
+    expect(rootRuCountry.statusCode).toBe(302);
+    expect(rootRuCountry.headers.location).toBe("/ru/");
+    expect(rootRuCountry.headers["x-visitor-country"]).toBe("KZ");
+    expect(rootRuCountry.headers["x-selected-language"]).toBe("ru");
+    expect(rootRuCountry.headers["cache-control"]).toBe("private, no-store");
+    expect(rootRuCountry.headers["set-cookie"]).toBeUndefined();
+
+    const rootRuAccept = await api.inject({
+      method: "GET",
+      url: "/",
+      headers: { "cf-ipcountry": "DE", "accept-language": "ru-RU,ru;q=0.9,en;q=0.5" }
+    });
+    expect(rootRuAccept.statusCode).toBe(302);
+    expect(rootRuAccept.headers.location).toBe("/ru/");
+    expect(rootRuAccept.headers["x-visitor-country"]).toBe("DE");
+
+    // Trailing slash canonical redirects
+    const enNoSlash = await api.inject({ method: "GET", url: "/en" });
+    expect(enNoSlash.statusCode).toBe(301);
+    expect(enNoSlash.headers.location).toBe("/en/");
+    const ruNoSlash = await api.inject({ method: "GET", url: "/ru" });
+    expect(ruNoSlash.statusCode).toBe(301);
+    expect(ruNoSlash.headers.location).toBe("/ru/");
+
+    // Same-origin GET & HEAD /.well-known/visitor-locale
+    const localeGet = await api.inject({
+      method: "GET",
+      url: "/.well-known/visitor-locale",
+      headers: { "cf-ipcountry": "RU", "accept-language": "en-US" }
+    });
+    expect(localeGet.statusCode).toBe(200);
+    expect(localeGet.headers["cache-control"]).toBe("private, no-store");
+    expect(localeGet.headers.vary).toBe("CF-IPCountry, Accept-Language");
+    expect(localeGet.headers["x-visitor-country"]).toBe("RU");
+    expect(localeGet.headers["x-selected-language"]).toBe("ru");
+    expect(localeGet.headers["content-language"]).toBe("ru");
+    expect(localeGet.headers["set-cookie"]).toBeUndefined();
+    const localeJson = localeGet.json();
+    expect(localeJson).toEqual({
+      country: "RU",
+      language: "ru",
+      supportedLanguages: ["en", "ru"],
+      source: "country"
+    });
+    expect(JSON.stringify(localeJson)).not.toContain("ip");
+
+    const localeHead = await api.inject({
+      method: "HEAD",
+      url: "/.well-known/visitor-locale",
+      headers: { "cf-ipcountry": "DE" }
+    });
+    expect(localeHead.statusCode).toBe(200);
+    expect(localeHead.headers["cache-control"]).toBe("private, no-store");
+    expect(localeHead.headers["x-visitor-country"]).toBe("DE");
+    expect(localeHead.headers["x-selected-language"]).toBe("en");
+    expect(localeHead.headers["content-language"]).toBe("en");
+    expect(localeHead.headers["set-cookie"]).toBeUndefined();
+
+    // /en/ — strictly English only, GA4, GSC, /site-ui.js, hreflang, canonical, switchers, no Set-Cookie
+    const landingEn = await api.inject({ method: "GET", url: "/en/" });
+    expect(landingEn.statusCode).toBe(200);
+    expect(landingEn.headers["content-language"]).toBe("en");
+    expect(landingEn.headers["set-cookie"]).toBeUndefined();
+    expect(landingEn.body).toContain('<html lang="en" data-page-lang="en">');
+    expect(landingEn.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/en/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingEn.body).toContain('<script src="/site-ui.js"></script>');
+    expect(landingEn.body).toContain("https://www.googletagmanager.com/gtag/js?id=G-T6YF9YN75K");
+    expect(landingEn.body).toContain('<script defer src="/ga-init.js"></script>');
+    expect(landingEn.body).toContain('<meta name="google-site-verification" content="gsc-verify-token-example">');
+    expect(landingEn.body).not.toContain("top-secret-mp-key-never-leak");
+    expect(landingEn.body).toContain('data-lang-switch="en"');
+    expect(landingEn.body).toContain('data-lang-switch="ru"');
+    expect(landingEn.body).toContain("data-theme-toggle");
+
+    // Strict CSP allowing first-party /site-ui.js & gtag.js without unsafe-inline scripts
+    const csp = String(landingEn.headers["content-security-policy"]);
     expect(csp).toContain("script-src 'self' https://www.googletagmanager.com");
-    expect(csp).toContain("connect-src https://*.google-analytics.com");
+    expect(csp).toContain("connect-src 'self' https://*.google-analytics.com");
     expect(csp).not.toContain("script-src 'unsafe-inline'");
 
-    // EN & RU explicit no-privacy disclosure + Decline control
-    expect(landing.body).toContain("complete absence of privacy and confidentiality");
-    expect(landing.body).toContain("Google Analytics");
-    expect(landing.body).toContain("contacts/friends");
-    expect(landing.body).toContain("полным отсутствием приватности и конфиденциальности");
-    expect(landing.body).toContain("контактами/друзьями");
-    expect(landing.body).toContain('href="/decline"');
-    expect(landing.body).toContain("Decline and leave / Отказаться и уйти");
+    // EN page has EN disclosure and ZERO Cyrillic/Russian text
+    expect(landingEn.body).toContain("complete absence of privacy and confidentiality");
+    expect(landingEn.body).toContain("Google Analytics");
+    expect(landingEn.body).toContain("contacts/friends");
+    expect(landingEn.body).toContain('href="/decline">Decline and leave</a>');
+    expect(landingEn.body).not.toMatch(/[А-Яа-яЁё]/);
+
+    // /ru/ — strictly Russian only, reciprocal hreflang, canonical, switchers, no mixed EN disclosure
+    const landingRu = await api.inject({ method: "GET", url: "/ru/" });
+    expect(landingRu.statusCode).toBe(200);
+    expect(landingRu.headers["content-language"]).toBe("ru");
+    expect(landingRu.headers["set-cookie"]).toBeUndefined();
+    expect(landingRu.body).toContain('<html lang="ru" data-page-lang="ru">');
+    expect(landingRu.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/ru/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingRu.body).toContain('<script src="/site-ui.js"></script>');
+    expect(landingRu.body).toContain("полным отсутствием приватности и конфиденциальности");
+    expect(landingRu.body).toContain("контактами/друзьями");
+    expect(landingRu.body).toContain('href="/decline">Отказаться и уйти</a>');
+    expect(landingRu.body).not.toContain("complete absence of privacy and confidentiality");
+    expect(landingRu.body).not.toContain("Decline and leave");
+
+    // First-party /site-ui.js
+    const siteUi = await api.inject({ method: "GET", url: "/site-ui.js" });
+    expect(siteUi.statusCode).toBe(200);
+    expect(siteUi.headers["content-type"]).toContain("application/javascript");
+    expect(siteUi.headers["set-cookie"]).toBeUndefined();
+    expect(siteUi.body).toContain("pages_arcana_theme");
+    expect(siteUi.body).toContain("pages_arcana_lang");
+    expect(siteUi.body).toContain("prefers-color-scheme: light");
 
     // First-party /ga-init.js
     const gaInit = await api.inject({ method: "GET", url: "/ga-init.js" });
@@ -109,7 +218,9 @@ describe("PA-09 GA4, GSC/robots, No-Privacy Disclosure (EN/RU), Decline redirect
 
     const sitemap = await api.inject({ method: "GET", url: "/sitemap.xml" });
     expect(sitemap.statusCode).toBe(200);
-    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/</loc>");
+    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/en/</loc>");
+    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/ru/</loc>");
+    expect(sitemap.body).not.toContain("<loc>https://pages.arcanada.ai/</loc>");
   });
 
   it("preserves zero-JS sandbox on rendered pages, emits X-Robots-Tag noindex/nofollow, shows compact EN/RU notice, and tracks via server-side GA4 MP", async () => {
