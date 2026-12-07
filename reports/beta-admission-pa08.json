@@ -1,8 +1,8 @@
 {
   "schema": "PagesArcanaBetaAdmissionReceipt/v1",
   "version": "0.1.0",
-  "evaluatedAt": "2026-12-06T05:43:12.075Z",
-  "deployedCommit": "82ee7fd7dffd77b6b25c943eab00234a4db8a22c",
+  "evaluatedAt": "2026-12-07T10:32:18.325Z",
+  "deployedCommit": "a63c7b11784bd80efb8ae43654487b93b3827e63",
   "overallVerdict": "PAUSED_SAFE",
   "publicBetaUploadsAdmitted": false,
   "requiredRuntimeFlag": "PUBLIC_BETA_UPLOADS_ENABLED=false",
@@ -47,7 +47,7 @@
       "id": "production_auth_arcana_client_enrollment",
       "category": "production_infrastructure",
       "verdict": "NOT_MEASURED",
-      "evidence": "Live Auth Arcana client/scope enrollment incomplete (scopesAdvertised=false, liveAuthVerdict=NOT_MEASURED)"
+      "evidence": "Live Auth Arcana client/scope enrollment incomplete (scopesAdvertised=true, liveAuthVerdict=NOT_MEASURED)"
     },
     {
       "id": "production_compose_broker_and_edge_purge",
@@ -60,7 +60,7 @@
     {
       "id": "production_auth_arcana_client_enrollment",
       "verdict": "NOT_MEASURED",
-      "action": "Live Auth Arcana client/scope enrollment incomplete (scopesAdvertised=false, liveAuthVerdict=NOT_MEASURED)"
+      "action": "Live Auth Arcana client/scope enrollment incomplete (scopesAdvertised=true, liveAuthVerdict=NOT_MEASURED)"
     },
     {
       "id": "production_compose_broker_and_edge_purge",
