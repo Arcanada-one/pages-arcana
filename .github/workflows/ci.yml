@@ -51,6 +51,15 @@ jobs:
     runs-on: [self-hosted, Linux, X64, arcana-prod]
     if: github.ref == 'refs/heads/main'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify deploy-broker capability
+        env:
+          BROKER_PREFLIGHT_SERVICE: pages-arcana
+        run: bash scripts/ci/runner-broker-preflight.sh
+
       - name: Sync broker checkout to verified main SHA
         run: sudo -n /usr/local/sbin/arcanada-compose-broker pages-arcana sync "$GITHUB_SHA"
 
