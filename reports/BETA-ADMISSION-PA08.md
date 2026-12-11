@@ -1,7 +1,7 @@
 # Pages Arcana — External Free Beta Admission Assessment
 
-- **Evaluated at:** 2026-12-07T10:32:18.325Z
-- **Deployed commit:** `a63c7b11784bd80efb8ae43654487b93b3827e63`
+- **Evaluated at:** 2026-12-11T08:17:56.843Z
+- **Deployed commit:** `1251fc09d27c295fd388f5e0e0f1db7bf66cb863`
 - **Admission verdict:** **PAUSED_SAFE**
 - **Public external user uploads admitted:** `false` (`PUBLIC_BETA_UPLOADS_ENABLED` remains `false` until explicit rollout flip)
 - **Gate summary:** 5/7 PASS, 2 NOT_MEASURED, 0 FAIL

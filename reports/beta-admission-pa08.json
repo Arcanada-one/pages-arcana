@@ -1,8 +1,8 @@
 {
   "schema": "PagesArcanaBetaAdmissionReceipt/v1",
   "version": "0.1.0",
-  "evaluatedAt": "2026-12-07T10:32:18.325Z",
-  "deployedCommit": "a63c7b11784bd80efb8ae43654487b93b3827e63",
+  "evaluatedAt": "2026-12-11T08:17:56.843Z",
+  "deployedCommit": "1251fc09d27c295fd388f5e0e0f1db7bf66cb863",
   "overallVerdict": "PAUSED_SAFE",
   "publicBetaUploadsAdmitted": false,
   "requiredRuntimeFlag": "PUBLIC_BETA_UPLOADS_ENABLED=false",
