@@ -24,7 +24,7 @@ While the external beta is closed, uploads are admitted only for subjects on the
 
 ### Long sessions: MCP server with automatic refresh
 
-Access tokens for `pages-arcana` live 5 minutes; refresh tokens live 30 days and rotate on every use. Do not put an access token into the MCP server environment. Instead, from a checkout of this repository (`pnpm install` once):
+Access tokens for `pages-arcana` live 5 minutes; refresh tokens rotate on every use, and the whole sign-in is bounded by the 14-day Auth Arcana grant. Do not put an access token into the MCP server environment. Instead, from a checkout of this repository (`pnpm install` once):
 
 1. Sign in once: `pnpm exec tsx mcp/token-helper.ts login`. The account owner opens the printed link and approves. The refresh token is stored in `~/.config/pages-arcana/refresh-token` with mode 0600 (override with `PAGES_REFRESH_TOKEN_FILE`).
 2. Register the server with Claude Code:
@@ -36,7 +36,7 @@ claude mcp add pages-arcana \
   -- pnpm --dir "$PWD" exec tsx mcp/server.ts
 ```
 
-The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has less than a minute left, so a session keeps working without a new sign-in for up to 30 days (whether rotation extends that window is not measured yet). When the helper reports `refresh failed`, run `login` again. To revoke access, delete the refresh-token file (and revoke the grant in Auth Arcana). This file-based store is the interim route until Custodium brokers the credential.
+The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has less than a minute left, so a session keeps working without a new sign-in for up to 14 days from `login`: rotation does not extend the grant (measured in auth-arcana `src/oidc/pages-arcana-device-consent.integration.spec.ts`). When the helper reports `refresh failed`, run `login` again. To revoke access, delete the refresh-token file (and revoke the grant in Auth Arcana). This file-based store is the interim route until Custodium brokers the credential.
 
 ### Reading refusals
 
