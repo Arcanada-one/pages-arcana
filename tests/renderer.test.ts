@@ -130,6 +130,8 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(renderRes.headers["set-cookie"]).toBeUndefined();
     expect(renderRes.headers["content-security-policy"]).toContain("script-src 'none'");
     expect(renderRes.headers["content-security-policy"]).toContain("sandbox");
+    const sandbox = /sandbox([^;]*)/.exec(String(renderRes.headers["content-security-policy"]))?.[1]?.trim().split(/\s+/) ?? [];
+    expect(sandbox.sort()).toEqual(["allow-popups", "allow-popups-to-escape-sandbox"]);
     expect(renderRes.headers["content-security-policy"]).toContain("img-src http://127.0.0.1:3811");
     expect(renderRes.headers["x-content-type-options"]).toBe("nosniff");
     expect(renderRes.headers["x-frame-options"]).toBe("DENY");
