@@ -11,7 +11,7 @@ import { PilotMetrics } from "../src/storage/metrics.js";
 import { RenderCache } from "../src/renderer/cache.js";
 import { createApiApp } from "../src/api/app.js";
 import { createRendererApp } from "../src/renderer/app.js";
-import { handleMcpJsonRpc } from "../mcp/server.js";
+import { createTokenCommandSource, handleMcpJsonRpc, jwtSecondsLeft } from "../mcp/server.js";
 import { CustodiumPagesAdapter } from "../mcp/custodium-adapter.js";
 import type { PagesHttpClient } from "../mcp/tools.js";
 
@@ -172,5 +172,32 @@ describe("PA-05 Custodium MCP tools, capability adapter, and agent guidance", ()
     for (const guide of ["README.md", "dashboards.md", "reports.md", "infographics.md", "prototypes.md"]) {
       expect(fs.existsSync(path.join(process.cwd(), "docs", "agent-guidance", guide))).toBe(true);
     }
+  });
+});
+
+describe("PAGES_TOKEN_COMMAND source", () => {
+  const jwtWithExp = (exp: number) =>
+    `h.${Buffer.from(JSON.stringify({ exp })).toString("base64url")}.s`;
+
+  it("caches a token until 60 s before expiry, then runs the command again", async () => {
+    let now = 1_000_000_000_000;
+    const issued: string[] = [];
+    const run = async () => {
+      const t = jwtWithExp(Math.floor(now / 1000) + 300);
+      issued.push(t);
+      return `${t}\n`;
+    };
+    const source = createTokenCommandSource("ignored", run, () => now);
+    const first = await source();
+    expect(await source()).toBe(first);
+    expect(issued).toHaveLength(1);
+    now += 241_000; // 59 s left
+    const second = await source();
+    expect(issued).toHaveLength(2);
+    expect(second).toBe(issued[1]);
+  });
+
+  it("treats a token without exp as expired", () => {
+    expect(jwtSecondsLeft("not-a-jwt")).toBe(0);
   });
 });

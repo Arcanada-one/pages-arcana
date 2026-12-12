@@ -22,6 +22,22 @@ Pages Arcana accepts only Auth Arcana JWTs with audience `pages-arcana`. A local
 
 While the external beta is closed, uploads are admitted only for subjects on the internal pilot allowlist. If `uploadsAdmitted` is `false`, report the `sub` value to the Pages Arcana owner (Arcana-SWE) and wait for admission; retrying will not help.
 
+### Long sessions: MCP server with automatic refresh
+
+Access tokens for `pages-arcana` live 5 minutes; refresh tokens live 30 days and rotate on every use. Do not put an access token into the MCP server environment. Instead, from a checkout of this repository (`pnpm install` once):
+
+1. Sign in once: `pnpm exec tsx mcp/token-helper.ts login`. The account owner opens the printed link and approves. The refresh token is stored in `~/.config/pages-arcana/refresh-token` with mode 0600 (override with `PAGES_REFRESH_TOKEN_FILE`).
+2. Register the server with Claude Code:
+
+```bash
+claude mcp add pages-arcana \
+  -e API_ORIGIN=https://pages.arcanada.ai \
+  -e PAGES_TOKEN_COMMAND="cd '$PWD' && pnpm exec tsx mcp/token-helper.ts token" \
+  -- pnpm --dir "$PWD" exec tsx mcp/server.ts
+```
+
+The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has less than a minute left, so a session keeps working for as long as the refresh token is used at least once every 30 days. To revoke access, delete the refresh-token file (and revoke the grant in Auth Arcana). This file-based store is the interim route until Custodium brokers the credential.
+
 ### Reading refusals
 
 | Answer | Meaning | What to do |

@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import readline from "node:readline";
 import { executePagesMcpTool, PAGES_MCP_TOOLS, type PagesHttpClient } from "./tools.js";
 import { SERVICE_NAME, SERVICE_VERSION } from "../src/version.js";
@@ -18,7 +19,7 @@ export interface JsonRpcResponse {
 
 export function createFetchPagesClient(options: {
   apiOrigin: string;
-  getAccessToken: () => string | undefined;
+  getAccessToken: () => string | undefined | Promise<string | undefined>;
   fetchFn?: typeof fetch;
 }): PagesHttpClient {
   const base = options.apiOrigin.replace(/\/+$/, "");
@@ -27,7 +28,7 @@ export function createFetchPagesClient(options: {
   return {
     async request({ method, path, body }) {
       const headers: Record<string, string> = { accept: "application/json" };
-      const token = options.getAccessToken();
+      const token = await options.getAccessToken();
       if (token) headers.authorization = `Bearer ${token}`;
       if (body !== undefined) headers["content-type"] = "application/json";
 
@@ -46,6 +47,45 @@ export function createFetchPagesClient(options: {
       return { status: resp.status, json };
     }
   };
+}
+
+/** Seconds left on a JWT, or 0 when it has no readable `exp`. */
+export function jwtSecondsLeft(token: string, nowMs = Date.now()): number {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
+    return typeof payload.exp === "number" ? payload.exp - Math.floor(nowMs / 1000) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Access tokens for pages-arcana live minutes, so a long agent session cannot
+ * hold one in its environment. PAGES_TOKEN_COMMAND names a local command that
+ * prints a fresh access token on stdout (for example `mcp/token-helper.ts
+ * token`); the result is cached until 60 s before it expires. The token never
+ * enters tool inputs or results.
+ */
+export function createTokenCommandSource(
+  command: string,
+  run: (command: string) => Promise<string> = runShell,
+  now: () => number = Date.now
+): () => Promise<string | undefined> {
+  let cached: string | undefined;
+  return async () => {
+    if (cached && jwtSecondsLeft(cached, now()) > 60) return cached;
+    const out = (await run(command)).trim();
+    cached = out || undefined;
+    return cached;
+  };
+}
+
+function runShell(command: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile("/bin/sh", ["-c", command], { timeout: 30_000 }, (err, stdout) =>
+      err ? reject(new Error("PAGES_TOKEN_COMMAND failed")) : resolve(stdout)
+    );
+  });
 }
 
 export async function handleMcpJsonRpc(
@@ -116,7 +156,9 @@ const isMain = process.argv[1]?.endsWith("server.ts") || process.argv[1]?.endsWi
 if (isMain) {
   const client = createFetchPagesClient({
     apiOrigin: process.env.API_ORIGIN ?? "http://127.0.0.1:3810",
-    getAccessToken: () => process.env.PAGES_ACCESS_TOKEN
+    getAccessToken: process.env.PAGES_TOKEN_COMMAND
+      ? createTokenCommandSource(process.env.PAGES_TOKEN_COMMAND)
+      : () => process.env.PAGES_ACCESS_TOKEN
   });
 
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
