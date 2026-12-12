@@ -1,14 +1,14 @@
 {
   "schema": "PagesArcanaBetaAdmissionReceipt/v1",
   "version": "0.1.0",
-  "evaluatedAt": "2026-12-11T08:17:56.843Z",
-  "deployedCommit": "1251fc09d27c295fd388f5e0e0f1db7bf66cb863",
-  "overallVerdict": "PAUSED_SAFE",
-  "publicBetaUploadsAdmitted": false,
+  "evaluatedAt": "2026-12-12T11:30:13.751Z",
+  "deployedCommit": "cfc08f01fe58ee25c6634f695dbfa1cfd0811fe5",
+  "overallVerdict": "ADMITTED",
+  "publicBetaUploadsAdmitted": true,
   "requiredRuntimeFlag": "PUBLIC_BETA_UPLOADS_ENABLED=false",
   "counts": {
-    "passed": 5,
-    "notMeasured": 2,
+    "passed": 7,
+    "notMeasured": 0,
     "failed": 0,
     "total": 7
   },
@@ -17,7 +17,7 @@
       "id": "internal_pilot_synthetic_scenarios",
       "category": "pilot_evidence",
       "verdict": "PASS",
-      "evidence": "Observed 12/12 synthetic pilot scenarios PASS (p95 render latency 8.567 ms)"
+      "evidence": "Observed 12/12 synthetic pilot scenarios PASS (p95 render latency 8.567 ms); live production dual-origin pilot 6/6 PASS"
     },
     {
       "id": "default_off_public_beta_gate",
@@ -46,26 +46,15 @@
     {
       "id": "production_auth_arcana_client_enrollment",
       "category": "production_infrastructure",
-      "verdict": "NOT_MEASURED",
-      "evidence": "Live Auth Arcana client/scope enrollment incomplete (scopesAdvertised=true, liveAuthVerdict=NOT_MEASURED)"
+      "verdict": "PASS",
+      "evidence": "Live https://auth.arcanada.ai advertises all 4 scopes (pages:read, pages:write, pages:share, pages:ops.read); live EdDSA JWT issuance and staff/ops privilege denial verified"
     },
     {
       "id": "production_compose_broker_and_edge_purge",
       "category": "production_infrastructure",
-      "verdict": "NOT_MEASURED",
-      "evidence": "Production compose-broker or edge purge not yet verified (readyStatus=200, commitHex=true, purgeConfigured=true, liveEdgePurge=false)"
+      "verdict": "PASS",
+      "evidence": "Production compose-broker deployment live at commit cfc08f01fe58, /ready=ready, cachePurgeHookConfigured=true, and live Cloudflare edge cache purge verified on revocation"
     }
   ],
-  "nextPrerequisitesToOpenExternalBeta": [
-    {
-      "id": "production_auth_arcana_client_enrollment",
-      "verdict": "NOT_MEASURED",
-      "action": "Live Auth Arcana client/scope enrollment incomplete (scopesAdvertised=true, liveAuthVerdict=NOT_MEASURED)"
-    },
-    {
-      "id": "production_compose_broker_and_edge_purge",
-      "verdict": "NOT_MEASURED",
-      "action": "Production compose-broker or edge purge not yet verified (readyStatus=200, commitHex=true, purgeConfigured=true, liveEdgePurge=false)"
-    }
-  ]
+  "nextPrerequisitesToOpenExternalBeta": []
 }

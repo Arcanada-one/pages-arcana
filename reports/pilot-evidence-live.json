@@ -1,0 +1,122 @@
+{
+  "schema": "PagesArcanaLivePilotEvidence/v1",
+  "version": "0.1.0",
+  "deployedCommit": "cfc08f01fe58ee25c6634f695dbfa1cfd0811fe5",
+  "startedAt": "2026-12-12T11:30:08.073Z",
+  "finishedAt": "2026-12-12T11:30:10.211Z",
+  "environment": "production-dual-origin-https",
+  "origins": {
+    "apiOrigin": "https://pages.arcanada.ai",
+    "rendererOrigin": "https://pages-render.arcanada.ai",
+    "authIssuer": "https://auth.arcanada.ai"
+  },
+  "authArcanaJwksProbe": {
+    "status": "REACHABLE_COMPATIBLE",
+    "alg": "EdDSA",
+    "keyCount": 1
+  },
+  "liveAuthVerification": {
+    "verdict": "PASS",
+    "scopesSupportedVerified": [
+      "pages:read",
+      "pages:write",
+      "pages:share",
+      "pages:ops.read"
+    ],
+    "staffPrivilegeDenialVerified": true
+  },
+  "liveEdgePurgeVerified": true,
+  "summary": {
+    "passed": 6,
+    "total": 6,
+    "passRatePercent": 100,
+    "verdict": "PASS"
+  },
+  "scenarios": [
+    {
+      "id": "L01_live_dual_origin_tls_and_health",
+      "description": "Verify live HTTPS TLS, health, readiness, and distinct origins on pages.arcanada.ai and pages-render.arcanada.ai",
+      "verdict": "PASS",
+      "durationMs": 230.23,
+      "details": "commit=cfc08f01fe58, api=200, renderer=200, hsts=present, purgeHook=true, publicBeta=false"
+    },
+    {
+      "id": "L02_live_auth_arcana_entitlement_and_staff_denial",
+      "description": "Verify live auth.arcanada.ai scopes, real EdDSA JWT acceptance, and strict staff/ops privilege denial",
+      "verdict": "PASS",
+      "durationMs": 388.44,
+      "details": "discovery_scopes=4/4, pilot_entitlement=200(staff=false), pilot_metrics=403, ops_metrics=200, ops_write=403"
+    },
+    {
+      "id": "L03_live_dashboard_asset_and_dual_origin_render",
+      "description": "Publish dashboard + PNG asset via pages.arcanada.ai and verify isolated rendering + cookie stripping on pages-render.arcanada.ai",
+      "verdict": "PASS",
+      "durationMs": 392.7,
+      "details": "page=pg_02qzZuPJ-SRNAB4Vl3WyiSl-, unlisted=200, asset=200, xss_stripped=true, set_cookie=null"
+    },
+    {
+      "id": "L04_live_revocation_and_edge_cache_purge",
+      "description": "Revoke live unlisted page and verify immediate 404 on HTML + asset plus live Cloudflare edge cache purge success",
+      "verdict": "PASS",
+      "durationMs": 360.5,
+      "details": "post_revoke_html=404, post_revoke_asset=404, cf_edge_purge_ok=0->1"
+    },
+    {
+      "id": "L05_live_svg_refusal_and_deferred_guards",
+      "description": "Verify live API rejects SVG disguised as PNG (415) and deferred password/discoverable options (400)",
+      "verdict": "PASS",
+      "durationMs": 104.14,
+      "details": "svg_spoof=415, password_deferred=400"
+    },
+    {
+      "id": "L06_live_custodium_mcp_roundtrip",
+      "description": "Execute Custodium MCP search -> describe -> execute (create, share, render, revoke, delete) against live HTTPS origins",
+      "verdict": "PASS",
+      "durationMs": 377.85,
+      "details": "custodium_ops=10, page=pg_kIokG1y7u8CTn0PN50bsXLd_, live_render_revoke_delete=verified"
+    }
+  ],
+  "observedMetrics": {
+    "service": "pages-arcana",
+    "version": "0.1.0",
+    "commit": "cfc08f01fe58ee25c6634f695dbfa1cfd0811fe5",
+    "storage": {
+      "activePages": 1,
+      "unlistedPages": 0,
+      "totalAssets": 1,
+      "totalAssetBytes": 68,
+      "revocationEvents": 3,
+      "sqliteFileBytes": 4096
+    },
+    "runtime": {
+      "uptimeSeconds": 660,
+      "counters": {
+        "auth_denied_401": 2,
+        "auth_denied_403": 2,
+        "pages_created": 2,
+        "assets_uploaded": 1,
+        "cache_purges": 4,
+        "pages_shared_unlisted": 2,
+        "render_cache_misses": 2,
+        "pages_revoked": 2,
+        "cache_purge_hook_ok": 2,
+        "render_not_found_or_revoked": 2,
+        "media_revoked_or_not_found": 1,
+        "asset_validation_rejected": 1,
+        "pages_deleted": 1
+      },
+      "renderLatencyMs": {
+        "samples": 3,
+        "p50": 1.15,
+        "p95": 5.466,
+        "p99": 5.466,
+        "max": 5.466
+      },
+      "processMemoryBytes": {
+        "rss": 97484800,
+        "heapUsed": 25171376,
+        "heapTotal": 28401664
+      }
+    }
+  }
+}
