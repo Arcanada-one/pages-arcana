@@ -21,6 +21,7 @@ services:
       RENDERER_HOST: "0.0.0.0"
       RENDERER_PORT: "3811"
       DATA_DIR: "/var/lib/pages-arcana"
+      PILOT_ALLOWED_SUBJECTS_FILE: "/app/config/pilot-allowed-subjects.txt"
     ports:
       - "127.0.0.1:3810:3810"
       - "127.0.0.1:3811:3811"

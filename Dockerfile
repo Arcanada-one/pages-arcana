@@ -18,6 +18,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/mcp ./mcp
+COPY config ./config
 RUN mkdir -p /var/lib/pages-arcana && chown -R pages:pages /var/lib/pages-arcana /app
 USER pages
 EXPOSE 3810 3811

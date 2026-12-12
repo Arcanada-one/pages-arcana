@@ -218,3 +218,28 @@ describe("PA-02 Auth Arcana integration and scoped free entitlement", () => {
     ).toThrowError(/Security invariant violation/);
   });
 });
+
+describe("pilot subjects file", () => {
+  it("merges file subjects with env subjects and ignores comments", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "pa-pilot-"));
+    const file = join(dir, "subjects.txt");
+    writeFileSync(file, "# header\nsub-from-file # owner note\n\n  sub-two  \n");
+    const config = loadConfig({
+      PILOT_ALLOWED_SUBJECTS: "sub-from-env",
+      PILOT_ALLOWED_SUBJECTS_FILE: file
+    });
+    expect(config.pilotAllowedSubjects).toEqual(["sub-from-env", "sub-from-file", "sub-two"]);
+  });
+
+  it("fails closed when a configured file is missing", () => {
+    expect(() => loadConfig({ PILOT_ALLOWED_SUBJECTS_FILE: "/nonexistent/pa-pilot.txt" })).toThrow();
+  });
+
+  it("ships an allowlist file that parses", () => {
+    const config = loadConfig({ PILOT_ALLOWED_SUBJECTS_FILE: "config/pilot-allowed-subjects.txt" });
+    expect(Array.isArray(config.pilotAllowedSubjects)).toBe(true);
+  });
+});

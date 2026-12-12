@@ -1,0 +1,4 @@
+# Pages Arcana internal pilot admissions, delivered through main.
+# One Auth Arcana subject (the `sub` shown by GET /api/v1/entitlement) per line.
+# Merged with PILOT_ALLOWED_SUBJECTS from the deployment environment.
+# Only add a subject at its owner's request, recorded in Muneral.

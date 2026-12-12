@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 const ConfigSchema = z.object({
@@ -56,10 +57,13 @@ const ConfigSchema = z.object({
 export type AppConfig = z.infer<typeof ConfigSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const rawPilot = (env.PILOT_ALLOWED_SUBJECTS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const rawPilot = [
+    ...(env.PILOT_ALLOWED_SUBJECTS ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    ...readPilotSubjectsFile(env.PILOT_ALLOWED_SUBJECTS_FILE)
+  ];
 
   const parsed = ConfigSchema.parse({
     apiHost: env.API_HOST,
@@ -113,4 +117,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   return parsed;
+}
+
+/**
+ * Pilot admissions delivered through main: one Auth Arcana subject per line,
+ * `#` starts a comment. A configured file that cannot be read fails closed at
+ * startup rather than silently admitting nobody it was meant to admit.
+ */
+export function readPilotSubjectsFile(path: string | undefined): string[] {
+  if (!path) return [];
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .map((line) => line.replace(/#.*$/, "").trim())
+    .filter(Boolean);
 }
