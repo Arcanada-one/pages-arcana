@@ -36,7 +36,7 @@ claude mcp add pages-arcana \
   -- pnpm --dir "$PWD" exec tsx mcp/server.ts
 ```
 
-The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has less than a minute left, so a session keeps working for as long as the refresh token is used at least once every 30 days. To revoke access, delete the refresh-token file (and revoke the grant in Auth Arcana). This file-based store is the interim route until Custodium brokers the credential.
+The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has less than a minute left, so a session keeps working without a new sign-in for up to 30 days (whether rotation extends that window is not measured yet). When the helper reports `refresh failed`, run `login` again. To revoke access, delete the refresh-token file (and revoke the grant in Auth Arcana). This file-based store is the interim route until Custodium brokers the credential.
 
 ### Reading refusals
 
