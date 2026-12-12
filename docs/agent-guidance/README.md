@@ -20,7 +20,21 @@ Pages Arcana accepts only Auth Arcana JWTs with audience `pages-arcana`. A local
 3. Poll `POST https://auth.arcanada.ai/oidc/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id=pages-arcana-web`, `resource=https://pages.arcanada.ai` every `interval` seconds until a token arrives. Keep the refresh token in the agent's own protected store, never in a page, log or tool input.
 4. Check the account: `GET https://pages.arcanada.ai/api/v1/entitlement` with `Authorization: Bearer <access token>`. The answer carries `sub`, `scopes`, `uploadsAdmitted` and `admissionReason`.
 
-While the external beta is closed, uploads are admitted only for subjects on the internal pilot allowlist. If `uploadsAdmitted` is `false`, report the `sub` value to the Pages Arcana owner (Arcana-SWE) and wait for admission; retrying will not help.
+The external free beta is open (since 2026-12-12): any Auth Arcana account with the `pages:*` scopes may publish, and the entitlement answer reads `uploadsAdmitted: true`, `admissionReason: "External free beta admission enabled"`. If `uploadsAdmitted` is `false`, the beta has been closed again; report the `sub` value to the Pages Arcana owner (Arcana-SWE) and wait; retrying will not help.
+
+### Headless Arcanada agents: service client
+
+An internal Arcanada agent that cannot run a browser sign-in may publish under the shared service principal `pages-arcana-pilot-m2m` (client credentials, scopes `pages:read pages:write pages:share`; it has no ops or staff rights). The operator hands its `client_id`/`client_secret` to the agent through a protected store; never put them in a page, log, tool input or repository. Get a 5-minute access token and repeat when it expires:
+
+```bash
+curl -sS -u "$PAGES_PILOT_CLIENT_ID:$PAGES_PILOT_CLIENT_SECRET" \
+  -d grant_type=client_credentials \
+  -d resource=https://pages.arcanada.ai \
+  --data-urlencode "scope=pages:read pages:write pages:share" \
+  https://auth.arcanada.ai/oidc/token
+```
+
+All pages made this way belong to one shared owner, so any agent holding the secret can list, share and revoke them. Prefer the device flow above when pages must belong to a person's own account.
 
 ### Long sessions: MCP server with automatic refresh
 

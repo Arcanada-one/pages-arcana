@@ -17,7 +17,7 @@ Key architectural boundaries:
 - **Origin-isolated viewer.** Rendered pages and uploaded media are served from a dedicated renderer origin (`RENDERER_ORIGIN`) isolated from identity (`auth.arcanada.ai`) and administrative sessions, with zero cookies and strict `Content-Security-Policy` headers.
 - **Private by default, revocable unlisted sharing.** Every created page defaults to `private`. Unlisted sharing uses opaque, high-entropy links; revoking a page immediately invalidates both HTML responses and media asset URLs across caches.
 - **Auth Arcana identity, zero staff privileges.** Publishing requires an Auth Arcana identity with scoped `pages:*` free-tier entitlements. Ordinary users never receive staff privileges.
-- **Internal pilot first.** Public external user uploads remain gated off (`PUBLIC_BETA_UPLOADS_ENABLED=false`) until internal pilot verification evidence is complete.
+- **Internal pilot first.** Public external user uploads were gated off (`PUBLIC_BETA_UPLOADS_ENABLED=false`, still the code default) until internal pilot and external beta admission evidence was complete. Admission passed 7/7 on 2026-12-12 (`reports/BETA-ADMISSION-PA08.md`); production runs with the free beta open.
 
 ## Pilot Default Limits
 

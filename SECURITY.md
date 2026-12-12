@@ -2,7 +2,7 @@
 
 ## Supported Scope
 
-Pages Arcana is currently in development and internal pilot validation. External public user uploads are disabled by default (`PUBLIC_BETA_UPLOADS_ENABLED=false`) until internal pilot verification and external beta admission are complete.
+Pages Arcana is in external free beta. External user uploads are disabled by default in code (`PUBLIC_BETA_UPLOADS_ENABLED=false`); production enabled them on 2026-12-12 after the external beta admission gate passed 7/7 (`reports/BETA-ADMISSION-PA08.md`).
 
 ## Reporting a Vulnerability
 

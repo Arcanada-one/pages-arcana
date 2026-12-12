@@ -26,6 +26,8 @@ export async function runLivePilot(): Promise<void> {
   const pilotToken = process.env.LIVE_PILOT_TOKEN ?? "";
   const opsToken = process.env.LIVE_OPS_TOKEN ?? "";
   const staffDenialEvidence = process.env.LIVE_AUTH_SCOPE_DENIAL_EVIDENCE ?? "";
+  // Pre-admission runs expect the public beta flag off; post-admission smoke runs set LIVE_EXPECT_PUBLIC_BETA=true.
+  const expectPublicBeta = process.env.LIVE_EXPECT_PUBLIC_BETA === "true";
 
   if (!pilotToken || !opsToken) {
     throw new Error("PILOT_LIVE_MODE=true requires LIVE_PILOT_TOKEN and LIVE_OPS_TOKEN from live auth.arcanada.ai");
@@ -115,14 +117,14 @@ export async function runLivePilot(): Promise<void> {
         assert.match(apiHealth.commit, /^[0-9a-f]{40}$/);
         assert.equal(apiReady.rendererOrigin, rendererOrigin);
         assert.equal(apiReady.cachePurgeHookConfigured, true);
-        assert.equal(apiHealth.publicBetaUploadsEnabled, false);
+        assert.equal(apiHealth.publicBetaUploadsEnabled, expectPublicBeta);
         assert.ok((apiHealthRes.headers.get("strict-transport-security") ?? "").includes("max-age="));
         assert.ok((renHealthRes.headers.get("strict-transport-security") ?? "").includes("max-age="));
         assert.ok((renHealthRes.headers.get("content-security-policy") ?? "").includes("sandbox"));
         const landingHtml = await landingRes.text();
         assert.ok(landingHtml.includes("Pages Arcana"));
         deployedCommit = apiHealth.commit;
-        return `commit=${deployedCommit.slice(0, 12)}, api=200, renderer=200, hsts=present, purgeHook=true, publicBeta=false`;
+        return `commit=${deployedCommit.slice(0, 12)}, api=200, renderer=200, hsts=present, purgeHook=true, publicBeta=${String(apiHealth.publicBetaUploadsEnabled)}`;
       }
     );
 
@@ -400,7 +402,8 @@ export async function runLivePilot(): Promise<void> {
       observedMetrics: finalMetrics
     };
 
-    const reportsDir = path.join(process.cwd(), "reports");
+    // LIVE_REPORTS_DIR keeps a post-admission smoke run from overwriting the admission evidence in reports/.
+    const reportsDir = process.env.LIVE_REPORTS_DIR ?? path.join(process.cwd(), "reports");
     fs.mkdirSync(reportsDir, { recursive: true });
     fs.writeFileSync(
       path.join(reportsDir, "pilot-evidence-live.json"),

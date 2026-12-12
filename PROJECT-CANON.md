@@ -44,7 +44,7 @@ Standard: ProjectCanon/v1.
 | build and test | AAL-2 | yes | no | automated test and hygiene checks |
 | deploy to production | AAL-1 | yes (after pipeline enrollment) | yes for initial public exposure | production only via main and self-hosted delivery pipeline |
 | data migration | AAL-1 | yes (additive schema) | yes (destructive schema) | irreversible data loss boundary |
-| external publication | AAL-0 | no | yes | Publisher mandate and beta admission gate (`PUBLIC_BETA_UPLOADS_ENABLED=false`) |
+| external publication | AAL-0 | no | yes | Publisher mandate and beta admission gate (passed 2026-12-12; code default `PUBLIC_BETA_UPLOADS_ENABLED=false`, production `true`) |
 | spending | AAL-0 | no | yes | no paid resources or domain purchases without operator authorization |
 
 - **Capability gaps:** No live production deployment telemetry, no independent autonomy assessment certificate yet, no production Auth Arcana client enrollment or edge cache purge wiring verified in production yet.
@@ -61,7 +61,7 @@ Standard: ProjectCanon/v1.
 | Custodium MCP & Agent Guidance | MCP tool server, Custodium contract package, and 4 archetype authoring guides pass conformance checks | 2026-12-06 | Arcana-SWE |
 | Ecosystem Card & Landing Stub | `arcanada.ai` card (In development, actual AAL, no non-working CTA) and service landing stub verified | 2026-12-06 | Arcana-SWE / Agent-SWE |
 | Internal Pilot with Synthetic Content | Live local pilot harness report with revocation, scope, abuse, and resource metrics recorded | 2026-12-06 | Arcana-SWE |
-| External Free Beta Admission | Evidence-bound admission receipt produced; public uploads remain gated off until all production prerequisites pass | 2026-12-06 | Arcana-SWE / DEUS-Arcana |
+| External Free Beta Admission | Admission gate 7/7 PASS with live production pilot 6/6; `PUBLIC_BETA_UPLOADS_ENABLED=true` in production, post-admission live pilot 6/6 PASS | 2026-12-12 | Arcana-SWE / DEUS-Arcana |
 
 - **Next three steps:** 1. Implement Auth Arcana JWKS/introspection middleware and free publishing entitlement resolver (Arcana-SWE). 2. Implement Page and Asset API with SQLite storage, raster validation, quotas, and opaque revocable links (Arcana-SWE). 3. Implement isolated HTML/CSS sanitizer, curated component compiler, and separate-origin renderer with media/cache revocation (Arcana-SWE).
 - **Verification policy:** Graph-verified change and main-only focused verification; refusal gates block push on failed type-check, failed security/revocation tests, hygiene/secret violations, or high/critical dependency vulnerabilities; rollback is a corrective commit on `main` and restoration of the previous healthy container image.
@@ -116,3 +116,4 @@ Every reported value names its measurement source and timestamp. Missing, stale,
 | r1 | 2026-12-06 | Arcana-SWE | Initial ProjectCanon/v1 bootstrap for Pages Arcana |
 | r2 | 2026-12-06 | Arcana-SWE | Recorded internal pilot measurements, MCP conformance, and PAUSED_SAFE beta admission gate |
 | r3 | 2026-12-06 | Arcana-SWE | target_level AAL-3 per DEUS-Arcana D69; cap stays AAL-2, demonstrated NOT_MEASURED; provenance of r1-r2 commits under review (no Work-Item trailers) |
+| r4 | 2026-12-12 | Arcana-SWE (Claude Code PA-08 lane) | External free beta admitted 7/7 (PA-08 c6a49fb8); production public uploads enabled |
