@@ -1,0 +1,109 @@
+{
+  "schema": "pages-arcana.custodium-handoff/1",
+  "source_repo": "Arcanada-one/pages-arcana",
+  "source_routes_commit": "d6a722b",
+  "target_seed_path": "deploy/seed/projects/pages-arcana.json",
+  "card_path": "contracts/custodium/pages-arcana.json",
+  "card_sha256": "0f64e11ff00cba892a65f43f45a19bb08d751e90f77cdc20e46da52f3b317a0c",
+  "operation_count": 13,
+  "excluded_routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/metrics",
+      "reason": "ops-only (requires ops_m2m + pages:ops.read); excluded from Custodium by design"
+    }
+  ],
+  "seed_manifest_snippet": {
+    "schema": "custodium.seed/1",
+    "entries_to_add": [
+      {
+        "path": "projects/pages-arcana.json",
+        "sha256": "0f64e11ff00cba892a65f43f45a19bb08d751e90f77cdc20e46da52f3b317a0c",
+        "admitted_by": "PENDING DEVIL-Arcana item-6 review (PA-14 C196 r1)"
+      },
+      {
+        "path": "programs/pages.artifact.publish.json",
+        "sha256": "<computed by Arcana-SWE when projecting manifest into deploy/seed/programs/>",
+        "admitted_by": "PENDING DEVIL-Arcana item-6 review (PA-14 C196 r1)"
+      },
+      {
+        "path": "programs/pages.artifact.publish.js",
+        "sha256": "eed4947f3d7ab9c0ce0017d1b38308b4ad71ef4bf53cd18cdb3795a9366401cd",
+        "admitted_by": "Arcanada-one/custodium-programs programs/pages/pages.artifact.publish/revisions/1 (PENDING DEVIL-Arcana item-6 review)"
+      }
+    ]
+  },
+  "program_reference": {
+    "repo": "Arcanada-one/custodium-programs",
+    "package_path": "programs/pages/pages.artifact.publish/revisions/1",
+    "program_id": "pages.artifact.publish",
+    "revision": "1",
+    "semver": "0.1.0",
+    "dependencies": [
+      "pages.create/1",
+      "pages.share/1"
+    ],
+    "max_risk_class": "write_reversible",
+    "source_closure": {
+      "step.js": "eed4947f3d7ab9c0ce0017d1b38308b4ad71ef4bf53cd18cdb3795a9366401cd",
+      "input.schema.json": "9438791d734a347f69b2652282bc189e482c94f3c8abfd101b63361889628152",
+      "output.schema.json": "59fdeff15c4c91a3c0a8207eed99333a74e1025ed8f6958c15a922d32d523644"
+    }
+  },
+  "policy_matrix": {
+    "stage_p1": {
+      "description": "Zero-secret immediate rollout (unblocked before B1/T2 closes)",
+      "credentials_required": false,
+      "allowed_operations": [
+        "pages.components"
+      ],
+      "allowed_programs": [],
+      "max_risk_class": "read",
+      "policy_gate": "Condition A5: announce diff in Collective Mailbox with DEVIL-Arcana + Custodium-Brain ack before apply",
+      "acceptance_checks": [
+        "GET https://custodium.arcanada.ai/health reports catalog_revision > 0",
+        "custodium.search({query: 'pages'}) returns pages-arcana:pages.components",
+        "custodium.execute(pages.components) returns HTTP 200 live component catalog from https://arcanada.page/api/v1/components"
+      ]
+    },
+    "stage_p2": {
+      "description": "Full 13/13 authenticated operations + pages.artifact.publish/1 (gated on B1/T2 closure)",
+      "blocked_by": [
+        "B1 (DEVIL-Arcana 77854db1) / T2 (Arcana-Brain 727b0aa6)"
+      ],
+      "credentials_required": true,
+      "credential_delivery": "File-mounted 0600 root via Model Connector broker (never env_file); replace secret_ref with per-caller auth.callers bindings (C126 identity_field=sub on pages.custodium.entitlement)",
+      "runtime_note": "custodium-arcana HttpReadAdapter currently restricts adapter.kind='http' to risk_class=='read' (GET). Stage P1 pages.components executes immediately; Stage P2 POST/PUT/DELETE operations require HTTP write dispatch support in custodium-arcana.",
+      "allowed_operations": [
+        "pages.components",
+        "pages.entitlement",
+        "pages.custodium.entitlement",
+        "pages.list",
+        "pages.get",
+        "pages.assets.list",
+        "pages.create",
+        "pages.update",
+        "pages.share",
+        "pages.revoke",
+        "pages.assets.upload",
+        "pages.delete",
+        "pages.assets.delete"
+      ],
+      "allowed_programs": [
+        "pages.artifact.publish/1"
+      ],
+      "max_risk_class": "write_irreversible",
+      "owner_bound_irreversible_ops": [
+        "pages.delete",
+        "pages.assets.delete"
+      ],
+      "policy_gate": "Condition A5: announce diff in Collective Mailbox with DEVIL-Arcana + Custodium-Brain ack before apply",
+      "acceptance_checks": [
+        "pages.entitlement + pages.custodium.entitlement (C126 sub binding)",
+        "pages.artifact.publish/1 creates private page + shares unlisted https://arcanada.page/<8-char-base62> -> HTTP 200",
+        "pages.list, pages.get, pages.update (PUT), pages.assets.upload, pages.assets.list, pages.assets.delete, pages.revoke, pages.delete",
+        "Deleted URL returns HTTP 404 (clean teardown, zero residual artifacts)"
+      ]
+    }
+  }
+}

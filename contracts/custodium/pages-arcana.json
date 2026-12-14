@@ -1,0 +1,2412 @@
+{
+  "schema_version": "custodium.project/1",
+  "namespace": "arcanada",
+  "project_id": "pages-arcana",
+  "title": "Pages Arcana",
+  "purpose": "Standalone static HTML/CSS artifact publishing and isolated rendering service (control API https://arcanada.page, isolated renderer https://render.arcanada.page). Exposes all 13 user-facing API routes; ops-only GET /api/v1/metrics is excluded by design.",
+  "owner_route": "arcanada/Custodium-Brain",
+  "operations": [
+    {
+      "operation_id": "pages.components",
+      "version": "1",
+      "doc": {
+        "title": "List curated Pages Arcana declarative components",
+        "purpose": "Return the public catalog of zero-JavaScript declarative HTML components supported by the isolated renderer.",
+        "description": "Reads GET /api/v1/components with no credentials (public metadata). Returns curated component tags, descriptions, supported attributes, and userJavaScriptAllowed=false.",
+        "tags": [
+          "pages",
+          "components",
+          "catalog",
+          "public",
+          "read"
+        ],
+        "use_cases": [
+          "discover supported zero-JS dashboard and report components",
+          "verify Pages Arcana availability via public read"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "components",
+            "userJavaScriptAllowed"
+          ],
+          "properties": {
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tag",
+                  "description",
+                  "attributes"
+                ],
+                "properties": {
+                  "tag": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "attributes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "userJavaScriptAllowed": {
+              "type": "boolean",
+              "const": false
+            }
+          }
+        },
+        "risk_class": "read",
+        "idempotency": "read_only",
+        "data_class": "public",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "GET",
+            "path": "/api/v1/components",
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.entitlement",
+      "version": "1",
+      "doc": {
+        "title": "Inspect caller publishing entitlement and quotas",
+        "purpose": "Return the caller's Auth Arcana publishing scopes, free-pilot entitlement, quota limits, and active page usage.",
+        "description": "Reads GET /api/v1/entitlement using the caller's scoped Auth Arcana credential (requires pages:read). Never grants staff privileges.",
+        "tags": [
+          "pages",
+          "entitlement",
+          "quota",
+          "read"
+        ],
+        "use_cases": [
+          "check active page quota and upload admission before publishing",
+          "inspect caller publishing scopes and size limits"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:read"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entitlement",
+            "usage"
+          ],
+          "properties": {
+            "entitlement": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sub",
+                "tier",
+                "staffPrivilegesGranted",
+                "delegatedAgent",
+                "clientId",
+                "scopes",
+                "uploadsAdmitted",
+                "admissionReason",
+                "limits"
+              ],
+              "properties": {
+                "sub": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "tier": {
+                  "type": "string",
+                  "const": "free_pilot"
+                },
+                "staffPrivilegesGranted": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "delegatedAgent": {
+                  "type": "boolean"
+                },
+                "clientId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "pages:read",
+                      "pages:write",
+                      "pages:share",
+                      "pages:ops.read"
+                    ]
+                  }
+                },
+                "uploadsAdmitted": {
+                  "type": "boolean"
+                },
+                "admissionReason": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "maxHtmlBytes",
+                    "maxCssBytes",
+                    "maxAssetsPerPage",
+                    "maxAssetsTotalBytes",
+                    "maxActivePagesPerAccount",
+                    "defaultTtlDays",
+                    "maxTtlDays",
+                    "note"
+                  ],
+                  "properties": {
+                    "maxHtmlBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxCssBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxAssetsPerPage": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxAssetsTotalBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxActivePagesPerAccount": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "defaultTtlDays": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxTtlDays": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "usage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "activePages",
+                "remainingPages"
+              ],
+              "properties": {
+                "activePages": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "remainingPages": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "read",
+        "idempotency": "read_only",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "GET",
+            "path": "/api/v1/entitlement",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.custodium.entitlement",
+      "version": "1",
+      "doc": {
+        "title": "Inspect Custodium personal entitlement envelope (C126)",
+        "purpose": "Return the versioned closed-allowlist personal entitlement envelope bound to root identity_field=sub.",
+        "description": "Reads GET /api/v1/custodium/entitlement (requires pages:read, returns Cache-Control: no-store and Vary: Authorization). Derives root sub strictly from verified Auth Arcana principal.sub (C126 identity_field=sub) for Custodium personal binding verification.",
+        "tags": [
+          "pages",
+          "custodium",
+          "entitlement",
+          "c126",
+          "identity",
+          "read"
+        ],
+        "use_cases": [
+          "verify caller sub identity binding and remaining page capacity via Custodium C126 envelope"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:read"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "sub",
+            "entitlement",
+            "usage"
+          ],
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "pages.custodium-entitlement/1"
+            },
+            "sub": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "entitlement": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sub",
+                "tier",
+                "limits"
+              ],
+              "properties": {
+                "sub": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "tier": {
+                  "type": "string",
+                  "const": "free_pilot"
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "maxActivePagesPerAccount"
+                  ],
+                  "properties": {
+                    "maxActivePagesPerAccount": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            },
+            "usage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "activePages",
+                "remainingPages"
+              ],
+              "properties": {
+                "activePages": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "remainingPages": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "read",
+        "idempotency": "read_only",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INVALID_SUBJECT",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "GET",
+            "path": "/api/v1/custodium/entitlement",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "identity_field": "sub",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.list",
+      "version": "1",
+      "doc": {
+        "title": "List caller's owned pages",
+        "purpose": "List all active pages owned by the authenticated caller.",
+        "description": "Reads GET /api/v1/pages (requires pages:read). Scoped strictly to principal.sub.",
+        "tags": [
+          "pages",
+          "list",
+          "read"
+        ],
+        "use_cases": [
+          "list my published and private pages"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:read"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pages"
+          ],
+          "properties": {
+            "pages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "title",
+                  "archetype",
+                  "visibility",
+                  "status",
+                  "revision",
+                  "revocationEpoch",
+                  "shortCode",
+                  "shareUrl",
+                  "htmlBytes",
+                  "cssBytes",
+                  "createdAt",
+                  "updatedAt",
+                  "expiresAt",
+                  "revokedAt",
+                  "links",
+                  "assets"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "archetype": {
+                    "type": "string",
+                    "enum": [
+                      "dashboard",
+                      "report",
+                      "infographic",
+                      "prototype",
+                      "custom"
+                    ]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "unlisted"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "revoked",
+                      "deleted"
+                    ]
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "revocationEpoch": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "shortCode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[0-9a-zA-Z]{8}$"
+                  },
+                  "shareUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "htmlBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "cssBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "revokedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "links": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rendererOrigin",
+                      "privatePreview",
+                      "unlisted"
+                    ],
+                    "properties": {
+                      "rendererOrigin": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "privatePreview": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "unlisted": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "assets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "filename",
+                        "mimeType",
+                        "sizeBytes",
+                        "width",
+                        "height",
+                        "sha256",
+                        "reference",
+                        "unlistedAssetUrl"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "filename": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "mimeType": {
+                          "type": "string",
+                          "enum": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/webp",
+                            "image/gif"
+                          ]
+                        },
+                        "sizeBytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reference": {
+                          "type": "string",
+                          "pattern": "^asset://.+"
+                        },
+                        "unlistedAssetUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "read",
+        "idempotency": "read_only",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "GET",
+            "path": "/api/v1/pages",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.get",
+      "version": "1",
+      "doc": {
+        "title": "Get owned page metadata",
+        "purpose": "Retrieve metadata, revision, share links, and assets for a single owned page.",
+        "description": "Reads GET /api/v1/pages/{pageId} (requires pages:read, owner-bound to principal.sub).",
+        "tags": [
+          "pages",
+          "get",
+          "read"
+        ],
+        "use_cases": [
+          "inspect a specific page's revision, links, and attached assets"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:read"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "archetype",
+            "visibility",
+            "status",
+            "revision",
+            "revocationEpoch",
+            "shortCode",
+            "shareUrl",
+            "htmlBytes",
+            "cssBytes",
+            "createdAt",
+            "updatedAt",
+            "expiresAt",
+            "revokedAt",
+            "links",
+            "assets"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "archetype": {
+              "type": "string",
+              "enum": [
+                "dashboard",
+                "report",
+                "infographic",
+                "prototype",
+                "custom"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "private",
+                "unlisted"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "revoked",
+                "deleted"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "revocationEpoch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shortCode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-zA-Z]{8}$"
+            },
+            "shareUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "htmlBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cssBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revokedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "links": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rendererOrigin",
+                "privatePreview",
+                "unlisted"
+              ],
+              "properties": {
+                "rendererOrigin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "privatePreview": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unlisted": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "filename",
+                  "mimeType",
+                  "sizeBytes",
+                  "width",
+                  "height",
+                  "sha256",
+                  "reference",
+                  "unlistedAssetUrl"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^asset://.+"
+                  },
+                  "unlistedAssetUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "read",
+        "idempotency": "read_only",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "PAGE_NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "GET",
+            "path": "/api/v1/pages/{pageId}",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.assets.list",
+      "version": "1",
+      "doc": {
+        "title": "List assets attached to an owned page",
+        "purpose": "List all bounded raster image assets attached to a single owned page.",
+        "description": "Reads GET /api/v1/pages/{pageId}/assets (requires pages:read, owner-bound to principal.sub).",
+        "tags": [
+          "pages",
+          "assets",
+          "list",
+          "read"
+        ],
+        "use_cases": [
+          "list raster images attached to a page"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:read"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId",
+            "assets"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "filename",
+                  "mimeType",
+                  "sizeBytes",
+                  "width",
+                  "height",
+                  "sha256",
+                  "reference"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^asset://.+"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "read",
+        "idempotency": "read_only",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "PAGE_NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "GET",
+            "path": "/api/v1/pages/{pageId}/assets",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.create",
+      "version": "1",
+      "doc": {
+        "title": "Create a private-by-default static HTML/CSS page",
+        "purpose": "Create a new private static HTML/CSS dashboard, report, infographic, prototype, or custom page.",
+        "description": "Dispatches POST /api/v1/pages (requires pages:write + upload admission). Pages are always created private; user JavaScript is stripped on render. Call pages.share to enable an unlisted https://arcanada.page/<8-char-base62> link.",
+        "tags": [
+          "pages",
+          "create",
+          "publish",
+          "write"
+        ],
+        "use_cases": [
+          "create a new private HTML/CSS dashboard or report",
+          "step 1 of pages.artifact.publish/1"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:write"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "html"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "archetype": {
+              "type": "string",
+              "enum": [
+                "dashboard",
+                "report",
+                "infographic",
+                "prototype",
+                "custom"
+              ],
+              "default": "custom"
+            },
+            "html": {
+              "type": "string"
+            },
+            "css": {
+              "type": "string",
+              "default": ""
+            },
+            "ttlDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "archetype",
+            "visibility",
+            "status",
+            "revision",
+            "revocationEpoch",
+            "shortCode",
+            "shareUrl",
+            "htmlBytes",
+            "cssBytes",
+            "createdAt",
+            "updatedAt",
+            "expiresAt",
+            "revokedAt",
+            "links",
+            "assets"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "archetype": {
+              "type": "string",
+              "enum": [
+                "dashboard",
+                "report",
+                "infographic",
+                "prototype",
+                "custom"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "private",
+                "unlisted"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "revoked",
+                "deleted"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "revocationEpoch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shortCode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-zA-Z]{8}$"
+            },
+            "shareUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "htmlBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cssBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revokedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "links": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rendererOrigin",
+                "privatePreview",
+                "unlisted"
+              ],
+              "properties": {
+                "rendererOrigin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "privatePreview": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unlisted": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "filename",
+                  "mimeType",
+                  "sizeBytes",
+                  "width",
+                  "height",
+                  "sha256",
+                  "reference",
+                  "unlistedAssetUrl"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^asset://.+"
+                  },
+                  "unlistedAssetUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "write_reversible",
+        "idempotency": "unsupported",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "EXTERNAL_BETA_NOT_OPEN",
+          "RATE_LIMIT_EXCEEDED",
+          "VALIDATION_ERROR",
+          "DEFERRED_FEATURE",
+          "PRIVATE_BY_DEFAULT",
+          "QUOTA_MAX_PAGES",
+          "QUOTA_HTML_TOO_LARGE",
+          "QUOTA_CSS_TOO_LARGE",
+          "QUOTA_WRITE_BUDGET_EXCEEDED",
+          "QUOTA_STORAGE_FULL",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "POST",
+            "path": "/api/v1/pages",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 15
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.update",
+      "version": "1",
+      "doc": {
+        "title": "Update an owned page",
+        "purpose": "Update title, archetype, HTML, CSS, or TTL of an existing owned page and purge renderer cache.",
+        "description": "Dispatches PUT /api/v1/pages/{pageId} (exact HTTP method is PUT, NOT PATCH; requires pages:write + upload admission, owner-bound to principal.sub).",
+        "tags": [
+          "pages",
+          "update",
+          "write"
+        ],
+        "use_cases": [
+          "update HTML/CSS, title, or TTL on an existing page"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:write"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "archetype": {
+              "type": "string",
+              "enum": [
+                "dashboard",
+                "report",
+                "infographic",
+                "prototype",
+                "custom"
+              ]
+            },
+            "html": {
+              "type": "string"
+            },
+            "css": {
+              "type": "string"
+            },
+            "ttlDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "archetype",
+            "visibility",
+            "status",
+            "revision",
+            "revocationEpoch",
+            "shortCode",
+            "shareUrl",
+            "htmlBytes",
+            "cssBytes",
+            "createdAt",
+            "updatedAt",
+            "expiresAt",
+            "revokedAt",
+            "links",
+            "assets"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "archetype": {
+              "type": "string",
+              "enum": [
+                "dashboard",
+                "report",
+                "infographic",
+                "prototype",
+                "custom"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "private",
+                "unlisted"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "revoked",
+                "deleted"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "revocationEpoch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shortCode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-zA-Z]{8}$"
+            },
+            "shareUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "htmlBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cssBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revokedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "links": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rendererOrigin",
+                "privatePreview",
+                "unlisted"
+              ],
+              "properties": {
+                "rendererOrigin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "privatePreview": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unlisted": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "filename",
+                  "mimeType",
+                  "sizeBytes",
+                  "width",
+                  "height",
+                  "sha256",
+                  "reference",
+                  "unlistedAssetUrl"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^asset://.+"
+                  },
+                  "unlistedAssetUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "write_reversible",
+        "idempotency": "target_key",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "EXTERNAL_BETA_NOT_OPEN",
+          "RATE_LIMIT_EXCEEDED",
+          "VALIDATION_ERROR",
+          "PAGE_NOT_FOUND",
+          "QUOTA_HTML_TOO_LARGE",
+          "QUOTA_CSS_TOO_LARGE",
+          "QUOTA_WRITE_BUDGET_EXCEEDED",
+          "QUOTA_STORAGE_FULL",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "PUT",
+            "path": "/api/v1/pages/{pageId}",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 15
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.share",
+      "version": "1",
+      "doc": {
+        "title": "Share or hide an owned page (private/unlisted)",
+        "purpose": "Toggle visibility between private and unlisted (returning https://arcanada.page/<8-char-base62>) and optionally rotate the share token.",
+        "description": "Dispatches POST /api/v1/pages/{pageId}/share (requires pages:share, owner-bound to principal.sub). Supports only 'private' and 'unlisted' visibility.",
+        "tags": [
+          "pages",
+          "share",
+          "unlisted",
+          "write"
+        ],
+        "use_cases": [
+          "enable a revocable unlisted link for a page",
+          "rotate share token or switch page back to private",
+          "step 2 of pages.artifact.publish/1"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:share"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId",
+            "visibility"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "private",
+                "unlisted"
+              ]
+            },
+            "rotateToken": {
+              "type": "boolean",
+              "default": false
+            },
+            "ttlDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "archetype",
+            "visibility",
+            "status",
+            "revision",
+            "revocationEpoch",
+            "shortCode",
+            "shareUrl",
+            "htmlBytes",
+            "cssBytes",
+            "createdAt",
+            "updatedAt",
+            "expiresAt",
+            "revokedAt",
+            "links",
+            "assets"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "archetype": {
+              "type": "string",
+              "enum": [
+                "dashboard",
+                "report",
+                "infographic",
+                "prototype",
+                "custom"
+              ]
+            },
+            "visibility": {
+              "type": "string",
+              "enum": [
+                "private",
+                "unlisted"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "revoked",
+                "deleted"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "revocationEpoch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shortCode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-zA-Z]{8}$"
+            },
+            "shareUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "htmlBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cssBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expiresAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revokedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "links": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rendererOrigin",
+                "privatePreview",
+                "unlisted"
+              ],
+              "properties": {
+                "rendererOrigin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "privatePreview": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unlisted": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "filename",
+                  "mimeType",
+                  "sizeBytes",
+                  "width",
+                  "height",
+                  "sha256",
+                  "reference",
+                  "unlistedAssetUrl"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "filename": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^asset://.+"
+                  },
+                  "unlistedAssetUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "risk_class": "write_reversible",
+        "idempotency": "target_key",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "VALIDATION_ERROR",
+          "DEFERRED_FEATURE",
+          "PAGE_NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "POST",
+            "path": "/api/v1/pages/{pageId}/share",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.revoke",
+      "version": "1",
+      "doc": {
+        "title": "Immediately revoke a page's unlisted share link",
+        "purpose": "Revoke the unlisted link, return the page to private visibility, bump revocationEpoch, and purge renderer cache.",
+        "description": "Dispatches POST /api/v1/pages/{pageId}/revoke (requires pages:share, owner-bound to principal.sub).",
+        "tags": [
+          "pages",
+          "revoke",
+          "security",
+          "write"
+        ],
+        "use_cases": [
+          "immediately invalidate a shared unlisted page URL and its cached media"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:share"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "revoked",
+            "pageId",
+            "visibility",
+            "oldEpoch",
+            "newEpoch",
+            "revokedAt",
+            "cachePurged"
+          ],
+          "properties": {
+            "revoked": {
+              "type": "boolean",
+              "const": true
+            },
+            "pageId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "visibility": {
+              "type": "string",
+              "const": "private"
+            },
+            "oldEpoch": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "newEpoch": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "revokedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "cachePurged": {
+              "type": "boolean",
+              "const": true
+            }
+          }
+        },
+        "risk_class": "write_reversible",
+        "idempotency": "target_key",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "PAGE_NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "POST",
+            "path": "/api/v1/pages/{pageId}/revoke",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.assets.upload",
+      "version": "1",
+      "doc": {
+        "title": "Upload a bounded raster image asset to an owned page",
+        "purpose": "Attach a base64-encoded raster image (PNG, JPEG, WebP, or GIF) to an owned page.",
+        "description": "Dispatches POST /api/v1/pages/{pageId}/assets (requires pages:write + upload admission, owner-bound). Magic-byte validated; SVG/XML/HTML/JS payloads are rejected. Returns asset://<id> reference.",
+        "tags": [
+          "pages",
+          "assets",
+          "upload",
+          "image",
+          "write"
+        ],
+        "use_cases": [
+          "upload a PNG/JPEG/WebP/GIF chart or screenshot for a page"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:write"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId",
+            "filename",
+            "contentBase64"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "filename": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "mimeType": {
+              "type": "string",
+              "enum": [
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+                "image/gif"
+              ]
+            },
+            "contentBase64": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "pageId",
+            "filename",
+            "mimeType",
+            "sizeBytes",
+            "width",
+            "height",
+            "sha256",
+            "reference"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pageId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "filename": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "mimeType": {
+              "type": "string",
+              "enum": [
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+                "image/gif"
+              ]
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8192
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8192
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reference": {
+              "type": "string",
+              "pattern": "^asset://.+"
+            }
+          }
+        },
+        "risk_class": "write_reversible",
+        "idempotency": "unsupported",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "EXTERNAL_BETA_NOT_OPEN",
+          "RATE_LIMIT_EXCEEDED",
+          "VALIDATION_ERROR",
+          "PAGE_NOT_FOUND",
+          "ASSET_INVALID_FILENAME",
+          "ASSET_UNSUPPORTED_FORMAT",
+          "ASSET_EMPTY",
+          "ASSET_NON_RASTER_PAYLOAD",
+          "ASSET_INVALID_MAGIC_BYTES",
+          "ASSET_MIME_MISMATCH",
+          "ASSET_DIMENSIONS_OUT_OF_BOUNDS",
+          "QUOTA_MAX_ASSETS",
+          "QUOTA_ASSETS_TOO_LARGE",
+          "QUOTA_WRITE_BUDGET_EXCEEDED",
+          "QUOTA_STORAGE_FULL",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "POST",
+            "path": "/api/v1/pages/{pageId}/assets",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 20
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.delete",
+      "version": "1",
+      "doc": {
+        "title": "Permanently delete an owned page and its assets",
+        "purpose": "Irreversibly delete an owned page, remove its content and raster assets, checkpoint WAL, and purge renderer cache.",
+        "description": "Dispatches DELETE /api/v1/pages/{pageId} (requires pages:write, strictly owner-bound to principal.sub). Irreversible: removes page content and all attached assets and triggers cache purge.",
+        "tags": [
+          "pages",
+          "delete",
+          "irreversible",
+          "write"
+        ],
+        "use_cases": [
+          "permanently delete a page and clean up test artifacts"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:write"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deleted",
+            "pageId",
+            "invalidatedEpoch"
+          ],
+          "properties": {
+            "deleted": {
+              "type": "boolean",
+              "const": true
+            },
+            "pageId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "invalidatedEpoch": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "risk_class": "write_irreversible",
+        "idempotency": "target_key",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "PAGE_NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "DELETE",
+            "path": "/api/v1/pages/{pageId}",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "pages.assets.delete",
+      "version": "1",
+      "doc": {
+        "title": "Permanently delete a single raster asset from an owned page",
+        "purpose": "Irreversibly remove one raster asset from an owned page and purge renderer cache.",
+        "description": "Dispatches DELETE /api/v1/pages/{pageId}/assets/{assetId} (requires pages:write, strictly owner-bound to principal.sub). Irreversible.",
+        "tags": [
+          "pages",
+          "assets",
+          "delete",
+          "irreversible",
+          "write"
+        ],
+        "use_cases": [
+          "permanently delete an obsolete or test raster image from a page"
+        ],
+        "owner_route": "arcanada/Custodium-Brain"
+      },
+      "exec": {
+        "required_capabilities": [
+          "pages:write"
+        ],
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pageId",
+            "assetId"
+          ],
+          "properties": {
+            "pageId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "assetId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        "output_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deleted",
+            "pageId",
+            "assetId"
+          ],
+          "properties": {
+            "deleted": {
+              "type": "boolean",
+              "const": true
+            },
+            "pageId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assetId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "risk_class": "write_irreversible",
+        "idempotency": "target_key",
+        "data_class": "internal",
+        "network_class": "provider_egress",
+        "direct_call": true,
+        "errors": [
+          "AUTH_MISSING_TOKEN",
+          "AUTH_INVALID_TOKEN",
+          "AUTH_INSUFFICIENT_SCOPE",
+          "PAGE_NOT_FOUND",
+          "ASSET_NOT_FOUND",
+          "INTERNAL_ERROR"
+        ],
+        "adapter": {
+          "kind": "http",
+          "config": {
+            "base_url": "https://arcanada.page",
+            "method": "DELETE",
+            "path": "/api/v1/pages/{pageId}/assets/{assetId}",
+            "auth": {
+              "header": "Authorization",
+              "scheme": "Bearer",
+              "secret_ref": "pages.caller_token"
+            },
+            "timeout_s": 10
+          }
+        }
+      }
+    }
+  ]
+}
