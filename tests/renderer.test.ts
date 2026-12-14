@@ -228,6 +228,22 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(footerStart).toBeGreaterThan(userStart);
     const userBlock = res.body.slice(userStart, footerStart);
     expect(userBlock.trimEnd().endsWith("</div>")).toBe(true);
+    // the user container is the only child of a platform frame, so it has no siblings to reach
+    const doc = parse(res.body);
+    const find = (n: any, cls: string): any =>
+      n.attrs?.some((a: any) => a.name === "class" && a.value === cls)
+        ? n
+        : (n.childNodes ?? []).reduce((hit: any, c: any) => hit ?? find(c, cls), undefined);
+    const frame = find(doc, "pa-user-frame");
+    expect(frame).toBeDefined();
+    const frameElements = frame.childNodes.filter((c: any) => c.tagName);
+    expect(frameElements).toHaveLength(1);
+    expect(frameElements[0].attrs).toContainEqual({ name: "class", value: "pa-user" });
+    expect(find(frame, "pa-footer")).toBeUndefined();
+    // the frame contains and clips what the author places, whatever the author sets on the container
+    expect(res.body).toMatch(/\.pa-user-frame\s*\{[^}]*contain:\s*layout paint style !important/);
+    expect(res.body).toMatch(/\.pa-user-frame\s*\{[^}]*overflow:\s*hidden !important/);
+    expect(res.body).toMatch(/\.pa-footer\s*\{[^}]*z-index:\s*1 !important/);
     expect(userBlock).not.toContain("pa-notice");
     expect(res.body).toContain(".pa-user .pa-footer{display:none}");
     expect(res.body).toContain(".pa-user{color:red}");

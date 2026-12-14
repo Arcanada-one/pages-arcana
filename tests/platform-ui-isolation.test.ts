@@ -49,6 +49,27 @@ describe("PA-SEC-03 platform UI is outside the author's reach", () => {
     expect(out).toBe("@media (min-width:1px){.pa-user p{color:red}}@keyframes k{from{opacity:0}to{opacity:1}}");
   });
 
+  it("refuses selectors that would reach a sibling of the user container", () => {
+    const selectors = [
+      "body ~ footer",
+      "body + footer",
+      ":root ~ footer",
+      "html body ~ .x",
+      "body/**/~ footer",
+      "body\n+ footer",
+      "~ footer",
+      "+ footer"
+    ];
+    for (const sel of selectors) {
+      const out = sanitizeCss(`${sel}{display:none}p{color:red}`, { scope: SCOPE });
+      expect(out.css, sel).toBe(".pa-user p{color:red}");
+      expect(out.strippedRules, sel).toBe(1);
+    }
+    // child and descendant relations from the container stay allowed
+    expect(sanitizeCss("body > p{color:red}", { scope: SCOPE }).css).toBe(".pa-user>p{color:red}");
+    expect(sanitizeCss("p ~ p{color:red}", { scope: SCOPE }).css).toBe(".pa-user p~p{color:red}");
+  });
+
   it("does not scope when no scope is asked for", () => {
     expect(sanitizeCss("p{color:red}").css).toBe("p{color:red}");
     expect(rulesOf(sanitizeCss("a{x:1}b{y:2}").css)).toHaveLength(2);

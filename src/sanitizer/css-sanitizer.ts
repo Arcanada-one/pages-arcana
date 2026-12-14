@@ -75,13 +75,19 @@ export interface SanitizeCssOptions {
 
 const ROOT_SELECTOR_PREFIX = /^(?:(?:html|body|:root)(?![\w-])\s*)+/i;
 
+// A selector whose first relation is a sibling combinator would select siblings of the
+// container itself (platform UI), so it is refused rather than rewritten.
+const SIBLING_RELATION = /^[+~]/;
+
 function scopeSelector(selector: string, scope: string): string {
   const text = selector.trim();
   const root = ROOT_SELECTOR_PREFIX.exec(text);
   if (root) {
     const rest = text.slice(root[0].length).trim();
+    if (SIBLING_RELATION.test(rest)) throw new Error("sibling of the scope");
     return rest ? `${scope} ${rest}` : scope;
   }
+  if (SIBLING_RELATION.test(text)) throw new Error("sibling of the scope");
   return `${scope} ${text}`;
 }
 

@@ -20,7 +20,8 @@ body {
   background: var(--pa-bg);
 }
 .pa-root { max-width: 1080px; margin: 0 auto; }
-.pa-user { contain: paint; position: relative; isolation: isolate; }
+.pa-user-frame { contain: layout paint style !important; position: relative !important; isolation: isolate !important; overflow: hidden !important; z-index: 0 !important; }
+.pa-user { position: relative; }
 img { max-width: 100%; height: auto; border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--pa-border); }
@@ -59,7 +60,7 @@ th { background: var(--pa-surface); font-weight: 600; }
 .pa-badge-success { background: #dcfce7; color: #166534; }
 .pa-badge-warning { background: #fef3c7; color: #92400e; }
 .pa-badge-danger { background: #fee2e2; color: #991b1b; }
-.pa-footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--pa-border); font-size: 12px; color: var(--pa-muted); display: flex; flex-direction: column; gap: 10px; }
+.pa-footer { position: relative !important; z-index: 1 !important; margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--pa-border); font-size: 12px; color: var(--pa-muted); display: flex; flex-direction: column; gap: 10px; }
 .pa-footer-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pa-notice { background: #fff7ed; border: 1px solid #fdba74; border-left: 4px solid #c2410c; border-radius: 6px; padding: 10px 12px; color: #7c2d12; font-size: 12px; line-height: 1.5; }
 .pa-notice p { margin: 0 0 6px; }
