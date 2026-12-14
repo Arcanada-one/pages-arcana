@@ -172,8 +172,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
       version: SERVICE_VERSION,
       commit: BUILD_COMMIT,
       origin: rendererOrigin,
-      ga4MeasurementProtocolConfigured: false,
-      thirdPartyAnalyticsForPrivateAndUnlisted: false
+      ga4MeasurementProtocolConfigured: analytics.isConfigured()
     };
   });
 
@@ -222,9 +221,13 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     metrics.observeRenderLatency(performance.now() - start);
-    // Third-party analytics (server-side GA4 MP) is disabled for unlisted rendering
-    // to prevent disclosing non-public share links or user page titles before visitor choice.
-    void analytics;
+    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
+    void analytics.trackPageView({
+      pageLocation: `${rendererOrigin}/v/${page.shareToken}`,
+      pageTitle: page.title,
+      visibility: "unlisted",
+      clientHint
+    });
     reply.header("ETag", cached.etag);
     reply.header("X-Pages-Revocation-Epoch", String(page.revocationEpoch));
     reply.header("X-Cache-Tag", `page:${page.id}:epoch:${page.revocationEpoch}`);
@@ -287,7 +290,13 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     const assets = store.listAssetsForPage(page.id);
     const html = compileIsolatedDocument(page, assets, "private", declineUrl);
     metrics.observeRenderLatency(performance.now() - start);
-    // Third-party analytics (server-side GA4 MP) is disabled for private rendering.
+    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
+    void analytics.trackPageView({
+      pageLocation: `${rendererOrigin}/p/${page.id}`,
+      pageTitle: page.title,
+      visibility: "private",
+      clientHint
+    });
     reply.header("Cache-Control", "private, no-store, max-age=0, must-revalidate");
     reply.header("Vary", "Authorization");
     reply.type("text/html; charset=utf-8");

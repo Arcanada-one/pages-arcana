@@ -10,6 +10,7 @@ export interface PageViewPayload {
 }
 
 export interface AnalyticsTracker {
+  isConfigured(): boolean;
   trackPageView(payload: PageViewPayload): Promise<boolean>;
 }
 
@@ -27,6 +28,15 @@ function buildAnonymousClientId(clientHint?: string): string {
 }
 
 /**
+ * Generates a 30-minute bucketed Unix timestamp (seconds) string for GA4 session_id
+ * so Measurement Protocol page_view events are consistently counted in GA4 Realtime
+ * and standard reports.
+ */
+function buildSessionId(nowMs = Date.now()): string {
+  return String(Math.floor(nowMs / 1_800_000) * 1800);
+}
+
+/**
  * Non-blocking server-side GA4 Measurement Protocol tracker.
  * Used by the isolated renderer origin so rendered user HTML stays strictly zero-JS
  * (CSP script-src 'none'; sandbox) while every visit is still counted in GA4.
@@ -37,12 +47,14 @@ export class Ga4MeasurementProtocolTracker implements AnalyticsTracker {
   private readonly apiSecret: string;
   private readonly endpoint: string;
   private readonly metrics: PilotMetrics;
+  private readonly fetchFn: typeof fetch;
 
-  constructor(config: AppConfig, metrics: PilotMetrics) {
+  constructor(config: AppConfig, metrics: PilotMetrics, fetchFn: typeof fetch = fetch) {
     this.measurementId = config.ga4MeasurementId;
     this.apiSecret = config.ga4ApiSecret;
     this.endpoint = config.ga4MpEndpoint;
     this.metrics = metrics;
+    this.fetchFn = fetchFn;
   }
 
   isConfigured(): boolean {
@@ -67,14 +79,15 @@ export class Ga4MeasurementProtocolTracker implements AnalyticsTracker {
             page_location: payload.pageLocation,
             page_title: payload.pageTitle.slice(0, 120),
             page_visibility: payload.visibility,
-            engagement_time_msec: 1
+            engagement_time_msec: 100,
+            session_id: buildSessionId()
           }
         }
       ]
     });
 
     try {
-      const resp = await fetch(url.toString(), {
+      const resp = await this.fetchFn(url.toString(), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body,
