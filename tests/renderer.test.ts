@@ -10,6 +10,7 @@ import { PilotMetrics } from "../src/storage/metrics.js";
 import { RenderCache } from "../src/renderer/cache.js";
 import { createApiApp } from "../src/api/app.js";
 import { createRendererApp } from "../src/renderer/app.js";
+import { parse } from "parse5";
 
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -157,6 +158,42 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(body).toContain("pa-timeline");
     expect(body).toContain('href="https://arcanada.ai/"');
     expect(body).toContain('rel="noopener noreferrer nofollow"');
+  });
+
+  it("PA-SEC-01: author CSS never adds elements to the served document", async () => {
+    const { api, renderer } = buildPair();
+    const ownerToken = await mint("pilot-owner", "pages:read pages:write pages:share");
+    const pieces = ["</sty", "</style", "le>", "x"];
+    let level = [""];
+    const inputs: string[] = [];
+    for (let n = 1; n <= 3; n++) {
+      level = level.flatMap((prefix) => pieces.map((p) => prefix + p));
+      inputs.push(...level);
+    }
+    const css = inputs.map((s, i) => `.c${i}{color:red}${s}<i>x</i>`).join("\n");
+    const created = (
+      await api.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: { title: "Embedding", archetype: "report", html: "<p>body</p>", css }
+      })
+    ).json();
+    const shared = (
+      await api.inject({
+        method: "POST",
+        url: `/api/v1/pages/${created.id}/share`,
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: { visibility: "unlisted" }
+      })
+    ).json();
+    const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
+    expect(res.statusCode).toBe(200);
+    const head = parse(res.body).childNodes.find((n: any) => n.tagName === "html")
+      .childNodes.find((n: any) => n.tagName === "head");
+    const headTags = head.childNodes.filter((n: any) => n.tagName).map((n: any) => n.tagName);
+    expect(new Set(headTags)).toEqual(new Set(["meta", "title", "style"]));
+    expect(res.body).not.toContain("<i>x</i>");
   });
 
   it("enforces immediate revocation across HTML view, bound media asset URLs, and renderer cache", async () => {

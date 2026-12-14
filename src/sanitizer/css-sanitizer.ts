@@ -66,11 +66,12 @@ export function sanitizeCss(rawCss: string): SanitizedCssResult {
     }
   });
 
-  // Guard against </style> breakout inside embedded <style> tags
-  const output = csstree
-    .generate(ast)
-    .replace(/<\/style/gi, "")
-    .replace(/<!--/g, "");
+  // PA-SEC-01: the result is embedded in a <style> element, so it must contain no "<".
+  // Escape instead of deleting: "\\3C " means "<" in CSS strings, selectors and values.
+  const output = csstree.generate(ast).replace(/</g, "\\3C ");
+  if (output.includes("<")) {
+    return { css: "", strippedRules: strippedRules + 1 };
+  }
 
   return { css: output, strippedRules };
 }
