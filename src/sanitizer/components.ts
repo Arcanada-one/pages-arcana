@@ -20,6 +20,7 @@ body {
   background: var(--pa-bg);
 }
 .pa-root { max-width: 1080px; margin: 0 auto; }
+.pa-user { contain: paint; position: relative; isolation: isolate; }
 img { max-width: 100%; height: auto; border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--pa-border); }

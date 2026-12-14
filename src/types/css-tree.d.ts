@@ -5,6 +5,8 @@ declare module "css-tree" {
     property?: string;
     value?: CssNode | string;
     prelude?: CssNode | null;
+    block?: CssNode | null;
+    children?: List;
   }
 
   export interface ListItem {
@@ -13,6 +15,7 @@ declare module "css-tree" {
 
   export interface List {
     remove(item: ListItem): ListItem;
+    toArray(): CssNode[];
   }
 
   export function parse(
@@ -22,6 +25,7 @@ declare module "css-tree" {
       parseRulePrelude?: boolean;
       parseValue?: boolean;
       parseCustomProperty?: boolean;
+      context?: string;
     }
   ): CssNode;
 

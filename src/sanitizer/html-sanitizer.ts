@@ -253,8 +253,19 @@ export function sanitizeHtml(
         continue;
       }
 
+      if (name === "class") {
+        // PA-SEC-03: the pa- prefix is reserved for platform UI.
+        const kept = a.value.split(/\s+/).filter((c) => c && !/^pa-/i.test(c));
+        if (kept.length) {
+          safeAttrs.push(`class="${escapeHtml(kept.join(" "))}"`);
+        } else {
+          strippedAttributes++;
+        }
+        continue;
+      }
+
       if (SAFE_GLOBAL_ATTRS.has(name)) {
-        if (name === "id" && !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(a.value)) {
+        if (name === "id" && (!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(a.value) || /^pa-/i.test(a.value))) {
           strippedAttributes++;
           continue;
         }

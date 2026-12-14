@@ -65,7 +65,7 @@ function compileIsolatedDocument(
 ): string {
   const resolver = buildAssetResolver(page, assets, mode);
   const safeHtml = sanitizeHtml(page.html, resolver);
-  const safeCss = sanitizeCss(page.css);
+  const safeCss = sanitizeCss(page.css, { scope: ".pa-user" });
   const safeTitle = escapeHtml(page.title);
   const safeDeclineUrl = escapeHtml(declineUrl);
   const expiresIso = new Date(page.expiresAt).toISOString().slice(0, 10);
@@ -85,7 +85,9 @@ ${CURATED_COMPONENT_STYLES}
 </head>
 <body>
   <div class="pa-root">
+    <div class="pa-user">
 ${safeHtml.html}
+    </div>
     <footer class="pa-footer">
       <div class="pa-notice" role="note" aria-label="No-Privacy and Analytics Notice">
         <p><strong>No privacy / confidentiality (EN):</strong> Using Pages Arcana implies complete absence of privacy. Visits are tracked (including via Google Analytics / Google services, which may share data with third parties) and hosted content may be processed by the platform &mdash; including unlisted link-shared pages and pages shared with Arcanada ecosystem contacts. Demonstration platform only; if this does not suit you, do not use the service and delete your materials.</p>

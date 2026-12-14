@@ -68,7 +68,54 @@ export interface SanitizedCssResult {
   strippedRules: number;
 }
 
-export function sanitizeCss(rawCss: string): SanitizedCssResult {
+export interface SanitizeCssOptions {
+  /** PA-SEC-03: confine every rule to this selector (the user container). */
+  scope?: string;
+}
+
+const ROOT_SELECTOR_PREFIX = /^(?:(?:html|body|:root)(?![\w-])\s*)+/i;
+
+function scopeSelector(selector: string, scope: string): string {
+  const text = selector.trim();
+  const root = ROOT_SELECTOR_PREFIX.exec(text);
+  if (root) {
+    const rest = text.slice(root[0].length).trim();
+    return rest ? `${scope} ${rest}` : scope;
+  }
+  return `${scope} ${text}`;
+}
+
+function scopeRules(ast: csstree.CssNode, scope: string): number {
+  const keyframeRules = new Set<csstree.CssNode>();
+  csstree.walk(ast, {
+    enter(node) {
+      if (node.type === "Atrule" && /keyframes$/.test(decodedName(node.name ?? "")) && node.block) {
+        csstree.walk(node.block, {
+          enter(inner) {
+            if (inner.type === "Rule") keyframeRules.add(inner);
+          }
+        });
+      }
+    }
+  });
+  let stripped = 0;
+  csstree.walk(ast, {
+    enter(node, item, list) {
+      if (node.type !== "Rule" || keyframeRules.has(node) || !node.prelude) return;
+      const selectors = node.prelude.children?.toArray() ?? [];
+      try {
+        const scoped = selectors.map((sel) => scopeSelector(csstree.generate(sel), scope)).join(",");
+        node.prelude = csstree.parse(scoped, { context: "selectorList" });
+      } catch {
+        if (list && item) list.remove(item);
+        stripped++;
+      }
+    }
+  });
+  return stripped;
+}
+
+export function sanitizeCss(rawCss: string, options: SanitizeCssOptions = {}): SanitizedCssResult {
   if (!rawCss.trim()) {
     return { css: "", strippedRules: 0 };
   }
@@ -109,6 +156,10 @@ export function sanitizeCss(rawCss: string): SanitizedCssResult {
       }
     }
   });
+
+  if (options.scope) {
+    strippedRules += scopeRules(ast, options.scope);
+  }
 
   // PA-SEC-01: the result is embedded in a <style> element, so it must contain no "<".
   // Escape instead of deleting: "\\3C " means "<" in CSS strings, selectors and values.

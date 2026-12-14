@@ -196,6 +196,43 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(res.body).not.toContain("<i>x</i>");
   });
 
+  it("PA-SEC-03: the platform footer sits outside the author's container and author CSS is scoped", async () => {
+    const { api, renderer } = buildPair();
+    const ownerToken = await mint("pilot-owner", "pages:read pages:write pages:share");
+    const created = (
+      await api.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: {
+          title: "Isolation",
+          archetype: "report",
+          html: '<p class="pa-notice">imitation</p>',
+          css: ".pa-footer{display:none}body{color:red}"
+        }
+      })
+    ).json();
+    const shared = (
+      await api.inject({
+        method: "POST",
+        url: `/api/v1/pages/${created.id}/share`,
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: { visibility: "unlisted" }
+      })
+    ).json();
+    const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
+    expect(res.statusCode).toBe(200);
+    const userStart = res.body.indexOf('<div class="pa-user">');
+    const footerStart = res.body.indexOf('<footer class="pa-footer">');
+    expect(userStart).toBeGreaterThan(0);
+    expect(footerStart).toBeGreaterThan(userStart);
+    const userBlock = res.body.slice(userStart, footerStart);
+    expect(userBlock.trimEnd().endsWith("</div>")).toBe(true);
+    expect(userBlock).not.toContain("pa-notice");
+    expect(res.body).toContain(".pa-user .pa-footer{display:none}");
+    expect(res.body).toContain(".pa-user{color:red}");
+  });
+
   it("enforces immediate revocation across HTML view, bound media asset URLs, and renderer cache", async () => {
     const { api, renderer, cache } = buildPair();
     const ownerToken = await mint("pilot-owner", "pages:read pages:write pages:share");
