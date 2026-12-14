@@ -127,7 +127,7 @@ describe("PA-03 Page and asset API, quotas, private default, revocable unlisted 
     expect(publicTry.statusCode).toBe(400);
     expect(publicTry.json().error).toBe("DEFERRED_FEATURE");
 
-    // 4. Enable unlisted sharing -> opaque sh_* link on RENDERER_ORIGIN
+    // 4. Enable unlisted sharing -> clean 8-char base62 link on RENDERER_ORIGIN
     const shareRes = await app.inject({
       method: "POST",
       url: `/api/v1/pages/${created.id}/share`,
@@ -137,7 +137,9 @@ describe("PA-03 Page and asset API, quotas, private default, revocable unlisted 
     expect(shareRes.statusCode).toBe(200);
     const shared = shareRes.json();
     expect(shared.visibility).toBe("unlisted");
-    expect(shared.links.unlisted).toMatch(/^http:\/\/127\.0\.0\.1:3811\/v\/sh_[A-Za-z0-9_-]{30,}$/);
+    expect(shared.shortCode).toMatch(/^[0-9a-zA-Z]{8}$/);
+    expect(shared.shareUrl).toBe(`http://127.0.0.1:3811/${shared.shortCode}`);
+    expect(shared.links.unlisted).toBe(`http://127.0.0.1:3811/${shared.shortCode}`);
 
     // 5. Revoke -> private again, revocationEpoch incremented, cache purge notified
     const revokeRes = await app.inject({

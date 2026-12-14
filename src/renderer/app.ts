@@ -4,7 +4,12 @@ import type { AppConfig } from "../config.js";
 import { AuthArcanaVerifier } from "../auth/verifier.js";
 import { EntitlementResolver } from "../auth/entitlement.js";
 import { AuthError } from "../auth/types.js";
-import { PagesStore, type AssetRecord, type PageRecord } from "../storage/sqlite-store.js";
+import {
+  PagesStore,
+  SHORT_CODE_REGEX,
+  type AssetRecord,
+  type PageRecord
+} from "../storage/sqlite-store.js";
 import { PilotMetrics } from "../storage/metrics.js";
 import { CURATED_COMPONENT_STYLES, escapeHtml } from "../sanitizer/components.js";
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
@@ -35,8 +40,8 @@ function buildAssetResolver(
   }
 
   const basePath =
-    mode === "unlisted" && page.shareToken
-      ? `/v/${page.shareToken}/e/${page.revocationEpoch}/assets`
+    mode === "unlisted" && page.shortCode
+      ? `/a/${page.shortCode}/${page.revocationEpoch}`
       : `/p/${page.id}/e/${page.revocationEpoch}/assets`;
 
   return {
@@ -189,10 +194,18 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     return reply.code(302).redirect(config.declineRedirectUrl);
   });
 
-  // Unlisted shared page view
-  app.get<{ Params: { shareToken: string } }>("/v/:shareToken", async (request, reply) => {
+  // Canonical unlisted shared page view: GET /:shortCode (8-char base62)
+  app.get<{ Params: { shortCode: string } }>("/:shortCode", async (request, reply) => {
     const start = performance.now();
-    const page = store.getActivePageByShareToken(request.params.shareToken);
+    const { shortCode } = request.params;
+    if (!SHORT_CODE_REGEX.test(shortCode)) {
+      metrics.inc("render_not_found_or_revoked");
+      reply.header("Cache-Control", "no-store");
+      reply.type("text/plain; charset=utf-8");
+      return reply.code(404).send("Page not found, revoked, or expired.");
+    }
+
+    const page = store.getActivePageByShortCode(shortCode);
     if (!page) {
       metrics.inc("render_not_found_or_revoked");
       reply.header("Cache-Control", "no-store");
@@ -223,7 +236,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     metrics.observeRenderLatency(performance.now() - start);
     const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
     void analytics.trackPageView({
-      pageLocation: `${rendererOrigin}/v/${page.shareToken}`,
+      pageLocation: `${rendererOrigin}/${page.shortCode}`,
       pageTitle: page.title,
       visibility: "unlisted",
       clientHint
@@ -236,11 +249,11 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     return cached.html;
   });
 
-  // Revocation-bound media route for unlisted shared pages
-  app.get<{ Params: { shareToken: string; epoch: string; assetId: string } }>(
-    "/v/:shareToken/e/:epoch/assets/:assetId",
+  // Canonical revocation-bound media route for unlisted shared pages: GET /a/:shortCode/:epoch/:assetId
+  app.get<{ Params: { shortCode: string; epoch: string; assetId: string } }>(
+    "/a/:shortCode/:epoch/:assetId",
     async (request, reply) => {
-      const page = store.getActivePageByShareToken(request.params.shareToken);
+      const page = store.getActivePageByShortCode(request.params.shortCode);
       const requestedEpoch = Number(request.params.epoch);
       if (!page || !Number.isInteger(requestedEpoch) || requestedEpoch !== page.revocationEpoch) {
         metrics.inc("media_revoked_or_not_found");
@@ -268,6 +281,51 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
       reply.header("X-Cache-Tag", `page:${page.id}:epoch:${page.revocationEpoch}`);
       reply.header("Cache-Control", "public, max-age=30, must-revalidate");
       return reply.send(blob);
+    }
+  );
+
+  // Backward-compatibility redirect for legacy unlisted share links: GET /v/:shareToken -> 301 /:shortCode
+  app.get<{ Params: { shareToken: string } }>("/v/:shareToken", async (request, reply) => {
+    const page = store.getActivePageByShareToken(request.params.shareToken);
+    if (!page || !page.shortCode) {
+      metrics.inc("render_not_found_or_revoked");
+      reply.header("Cache-Control", "no-store");
+      reply.type("text/plain; charset=utf-8");
+      return reply.code(404).send("Page not found, revoked, or expired.");
+    }
+    reply.header("Cache-Control", "no-store");
+    return reply.code(301).redirect(`${rendererOrigin}/${page.shortCode}`);
+  });
+
+  // Backward-compatibility redirect for legacy unlisted media links:
+  // GET /v/:shareToken/e/:epoch/assets/:assetId -> 301 /a/:shortCode/:epoch/:assetId
+  app.get<{ Params: { shareToken: string; epoch: string; assetId: string } }>(
+    "/v/:shareToken/e/:epoch/assets/:assetId",
+    async (request, reply) => {
+      const page = store.getActivePageByShareToken(request.params.shareToken);
+      const requestedEpoch = Number(request.params.epoch);
+      if (
+        !page ||
+        !page.shortCode ||
+        !Number.isInteger(requestedEpoch) ||
+        requestedEpoch !== page.revocationEpoch
+      ) {
+        metrics.inc("media_revoked_or_not_found");
+        reply.header("Cache-Control", "no-store");
+        return reply.code(404).send("Asset not found or revoked.");
+      }
+
+      const asset = store.getAssetById(request.params.assetId);
+      if (!asset || asset.pageId !== page.id) {
+        metrics.inc("media_revoked_or_not_found");
+        reply.header("Cache-Control", "no-store");
+        return reply.code(404).send("Asset not found.");
+      }
+
+      reply.header("Cache-Control", "no-store");
+      return reply
+        .code(301)
+        .redirect(`${rendererOrigin}/a/${page.shortCode}/${page.revocationEpoch}/${asset.id}`);
     }
   );
 

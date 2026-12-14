@@ -20,6 +20,7 @@ export interface PageRecord {
   cssBytes: number;
   visibility: PageVisibility;
   shareToken: string | null;
+  shortCode: string | null;
   revocationEpoch: number;
   revision: number;
   status: PageStatus;
@@ -64,6 +65,85 @@ export class StoreError extends Error {
   }
 }
 
+export const SHORT_CODE_LENGTH = 8;
+export const SHORT_CODE_REGEX = /^[0-9a-zA-Z]{8}$/;
+const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const BASE62_UNBIASED_MAX = 248; // 62 * 4 = 248 <= 256 for unbiased rejection sampling
+
+// 8-char reserved words (lowercased) that must never be issued as page short codes
+const RESERVED_SHORT_CODES = new Set([
+  "accounts",
+  "archives",
+  "articles",
+  "branding",
+  "callback",
+  "checkout",
+  "comments",
+  "contacts",
+  "customer",
+  "declined",
+  "download",
+  "endpoint",
+  "examples",
+  "explorer",
+  "feedback",
+  "internal",
+  "investor",
+  "invoices",
+  "launcher",
+  "licenses",
+  "manifest",
+  "messages",
+  "metadata",
+  "notfound",
+  "operator",
+  "overview",
+  "packages",
+  "pagesapi",
+  "partners",
+  "password",
+  "payments",
+  "platform",
+  "policies",
+  "presskit",
+  "products",
+  "profiles",
+  "projects",
+  "provider",
+  "redirect",
+  "register",
+  "registry",
+  "releases",
+  "renderer",
+  "research",
+  "security",
+  "services",
+  "sessions",
+  "settings",
+  "sponsors",
+  "template",
+  "terminal",
+  "training",
+  "tutorial",
+  "upgrades",
+  "versions",
+  "webhooks"
+]);
+
+export function generateBase62ShortCode(length = SHORT_CODE_LENGTH): string {
+  const chars: string[] = [];
+  while (chars.length < length) {
+    const buf = crypto.randomBytes(length * 2);
+    for (let i = 0; i < buf.length && chars.length < length; i++) {
+      const b = buf[i]!;
+      if (b < BASE62_UNBIASED_MAX) {
+        chars.push(BASE62_ALPHABET[b % 62]!);
+      }
+    }
+  }
+  return chars.join("");
+}
+
 function generateOpaqueId(prefix: string, bytes: number): string {
   return `${prefix}_${crypto.randomBytes(bytes).toString("base64url")}`;
 }
@@ -79,7 +159,8 @@ function mapPageRow(row: Record<string, unknown>): PageRecord {
     htmlBytes: Number(row.html_bytes),
     cssBytes: Number(row.css_bytes),
     visibility: String(row.visibility) as PageVisibility,
-    shareToken: row.share_token === null ? null : String(row.share_token),
+    shareToken: row.share_token === null || row.share_token === undefined ? null : String(row.share_token),
+    shortCode: row.short_code === null || row.short_code === undefined ? null : String(row.short_code),
     revocationEpoch: Number(row.revocation_epoch),
     revision: Number(row.revision),
     status: String(row.status) as PageStatus,
@@ -133,6 +214,7 @@ export class PagesStore {
         css_bytes INTEGER NOT NULL,
         visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'unlisted')),
         share_token TEXT UNIQUE,
+        short_code TEXT,
         revocation_epoch INTEGER NOT NULL DEFAULT 1,
         revision INTEGER NOT NULL DEFAULT 1,
         status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked', 'deleted')),
@@ -174,6 +256,50 @@ export class PagesStore {
 
       CREATE INDEX IF NOT EXISTS idx_revocations_page ON revocation_events(page_id, created_at);
     `);
+
+    this.ensureShortCodeMigration();
+    this.backfillMissingShortCodes();
+  }
+
+  private ensureShortCodeMigration(): void {
+    const columns = this.db.prepare(`PRAGMA table_info(pages)`).all() as Array<{ name: string }>;
+    const hasShortCode = columns.some((c) => c.name === "short_code");
+    if (!hasShortCode) {
+      this.db.exec(`ALTER TABLE pages ADD COLUMN short_code TEXT`);
+    }
+    this.db.exec(
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_pages_short_code ON pages(short_code) WHERE short_code IS NOT NULL`
+    );
+  }
+
+  private generateUniqueShortCode(): string {
+    const checkStmt = this.db.prepare(`SELECT 1 FROM pages WHERE short_code = ?`);
+    for (let attempt = 0; attempt < 32; attempt++) {
+      const candidate = generateBase62ShortCode(SHORT_CODE_LENGTH);
+      if (RESERVED_SHORT_CODES.has(candidate.toLowerCase())) {
+        continue;
+      }
+      const exists = checkStmt.get(candidate);
+      if (!exists) {
+        return candidate;
+      }
+    }
+    throw new Error("Failed to allocate unique 8-char base62 short_code after 32 attempts");
+  }
+
+  private backfillMissingShortCodes(): void {
+    const rows = this.db
+      .prepare(
+        `SELECT id FROM pages
+         WHERE visibility = 'unlisted' AND status = 'active' AND (short_code IS NULL OR short_code = '')`
+      )
+      .all() as Array<{ id: string }>;
+    if (rows.length === 0) return;
+    const updateStmt = this.db.prepare(`UPDATE pages SET short_code = ? WHERE id = ?`);
+    for (const row of rows) {
+      const code = this.generateUniqueShortCode();
+      updateStmt.run(code, row.id);
+    }
   }
 
   close(): void {
@@ -239,14 +365,14 @@ export class PagesStore {
     const id = generateOpaqueId("pg", 18);
     const expiresAt = now + ttlDays * 86_400_000;
 
-    // Private by default: share_token is always NULL on creation
+    // Private by default: share_token and short_code are always NULL on creation
     this.db
       .prepare(
         `INSERT INTO pages (
           id, owner_sub, title, archetype, html, css, html_bytes, css_bytes,
-          visibility, share_token, revocation_epoch, revision, status,
+          visibility, share_token, short_code, revocation_epoch, revision, status,
           created_at, updated_at, expires_at, revoked_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'private', NULL, 1, 1, 'active', ?, ?, ?, NULL)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'private', NULL, NULL, 1, 1, 'active', ?, ?, ?, NULL)`
       )
       .run(
         id,
@@ -283,13 +409,24 @@ export class PagesStore {
     return page;
   }
 
+  getActivePageByShortCode(shortCode: string, now = Date.now()): PageRecord | null {
+    if (!SHORT_CODE_REGEX.test(shortCode)) return null;
+    const row = this.db
+      .prepare(
+        `SELECT * FROM pages
+         WHERE short_code = ? AND visibility = 'unlisted' AND status = 'active' AND expires_at > ?`
+      )
+      .get(shortCode, now) as Record<string, unknown> | undefined;
+    return row ? mapPageRow(row) : null;
+  }
+
   getActivePageByShareToken(shareToken: string, now = Date.now()): PageRecord | null {
     const row = this.db
       .prepare(
         `SELECT * FROM pages
-         WHERE share_token = ? AND visibility = 'unlisted' AND status = 'active' AND expires_at > ?`
+         WHERE (share_token = ? OR short_code = ?) AND visibility = 'unlisted' AND status = 'active' AND expires_at > ?`
       )
-      .get(shareToken, now) as Record<string, unknown> | undefined;
+      .get(shareToken, shareToken, now) as Record<string, unknown> | undefined;
     return row ? mapPageRow(row) : null;
   }
 
@@ -404,7 +541,7 @@ export class PagesStore {
       this.db
         .prepare(
           `UPDATE pages
-           SET visibility = 'private', share_token = NULL, revocation_epoch = ?,
+           SET visibility = 'private', share_token = NULL, short_code = NULL, revocation_epoch = ?,
                updated_at = ?, expires_at = ?, revoked_at = ?
            WHERE id = ? AND owner_sub = ?`
         )
@@ -423,17 +560,19 @@ export class PagesStore {
     // visibility === "unlisted"
     const needNewToken = !existing.shareToken || Boolean(input.rotateToken);
     const nextToken = needNewToken ? generateOpaqueId("sh", 24) : existing.shareToken!;
+    const needNewShortCode = !existing.shortCode || Boolean(input.rotateToken);
+    const nextShortCode = needNewShortCode ? this.generateUniqueShortCode() : existing.shortCode!;
     const oldEpoch = existing.revocationEpoch;
     const nextEpoch = input.rotateToken ? oldEpoch + 1 : oldEpoch;
 
     this.db
       .prepare(
         `UPDATE pages
-         SET visibility = 'unlisted', share_token = ?, revocation_epoch = ?,
+         SET visibility = 'unlisted', share_token = ?, short_code = ?, revocation_epoch = ?,
              status = 'active', updated_at = ?, expires_at = ?
          WHERE id = ? AND owner_sub = ?`
       )
-      .run(nextToken, nextEpoch, now, nextExpiresAt, existing.id, existing.ownerSub);
+      .run(nextToken, nextShortCode, nextEpoch, now, nextExpiresAt, existing.id, existing.ownerSub);
 
     if (input.rotateToken) {
       this.db
@@ -463,7 +602,7 @@ export class PagesStore {
     this.db
       .prepare(
         `UPDATE pages
-         SET visibility = 'private', share_token = NULL, revocation_epoch = ?,
+         SET visibility = 'private', share_token = NULL, short_code = NULL, revocation_epoch = ?,
              revoked_at = ?, updated_at = ?
          WHERE id = ? AND owner_sub = ?`
       )
@@ -500,7 +639,7 @@ export class PagesStore {
     this.db
       .prepare(
         `UPDATE pages
-         SET status = 'deleted', visibility = 'private', share_token = NULL,
+         SET status = 'deleted', visibility = 'private', share_token = NULL, short_code = NULL,
              revocation_epoch = ?, revoked_at = ?, updated_at = ?
          WHERE id = ? AND owner_sub = ?`
       )

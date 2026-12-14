@@ -100,16 +100,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     declineRedirectUrl: env.DECLINE_REDIRECT_URL
   });
 
-  // Security invariant: renderer MUST run on a separate origin from API and Auth Arcana
-  const apiUrl = new URL(parsed.apiOrigin);
+  // Security invariant: renderer MUST run on a separate origin from Auth Arcana.
+  // Single-domain mode (RENDERER_ORIGIN === API_ORIGIN, e.g. https://arcanada.page)
+  // is allowed because the renderer enforces opaque-origin browser isolation via
+  // CSP sandbox (without allow-same-origin), script-src 'none', and cookie stripping.
   const rendererUrl = new URL(parsed.rendererOrigin);
   const authUrl = new URL(parsed.authIssuer);
 
-  if (rendererUrl.origin === apiUrl.origin) {
-    throw new Error(
-      `Security invariant violation: RENDERER_ORIGIN (${rendererUrl.origin}) MUST differ from API_ORIGIN (${apiUrl.origin})`
-    );
-  }
   if (rendererUrl.origin === authUrl.origin) {
     throw new Error(
       `Security invariant violation: RENDERER_ORIGIN (${rendererUrl.origin}) MUST differ from AUTH_ISSUER (${authUrl.origin})`

@@ -126,10 +126,8 @@ const UploadAssetJsonSchema = z
 
 function serializePage(page: PageRecord, assets: AssetRecord[], config: AppConfig) {
   const renderer = config.rendererOrigin.replace(/\/+$/, "");
-  const unlistedUrl =
-    page.visibility === "unlisted" && page.shareToken
-      ? `${renderer}/v/${page.shareToken}`
-      : null;
+  const shortCode = page.visibility === "unlisted" ? page.shortCode : null;
+  const unlistedUrl = shortCode ? `${renderer}/${shortCode}` : null;
 
   return {
     id: page.id,
@@ -139,6 +137,8 @@ function serializePage(page: PageRecord, assets: AssetRecord[], config: AppConfi
     status: page.status,
     revision: page.revision,
     revocationEpoch: page.revocationEpoch,
+    shortCode,
+    shareUrl: unlistedUrl,
     htmlBytes: page.htmlBytes,
     cssBytes: page.cssBytes,
     createdAt: new Date(page.createdAt).toISOString(),
@@ -159,10 +159,9 @@ function serializePage(page: PageRecord, assets: AssetRecord[], config: AppConfi
       height: a.height,
       sha256: a.sha256,
       reference: `asset://${a.id}`,
-      unlistedAssetUrl:
-        page.visibility === "unlisted" && page.shareToken
-          ? `${renderer}/v/${page.shareToken}/e/${page.revocationEpoch}/assets/${a.id}`
-          : null
+      unlistedAssetUrl: shortCode
+        ? `${renderer}/a/${shortCode}/${page.revocationEpoch}/${a.id}`
+        : null
     }))
   };
 }
@@ -249,11 +248,20 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
   }
 
   function collectUnlistedUrls(page: PageRecord | null | undefined, assets: AssetRecord[]): string[] {
-    if (!page || !page.shareToken) return [];
+    if (!page) return [];
     const renderer = config.rendererOrigin.replace(/\/+$/, "");
-    const urls = [`${renderer}/v/${page.shareToken}`];
-    for (const a of assets) {
-      urls.push(`${renderer}/v/${page.shareToken}/e/${page.revocationEpoch}/assets/${a.id}`);
+    const urls: string[] = [];
+    if (page.shortCode) {
+      urls.push(`${renderer}/${page.shortCode}`);
+      for (const a of assets) {
+        urls.push(`${renderer}/a/${page.shortCode}/${page.revocationEpoch}/${a.id}`);
+      }
+    }
+    if (page.shareToken) {
+      urls.push(`${renderer}/v/${page.shareToken}`);
+      for (const a of assets) {
+        urls.push(`${renderer}/v/${page.shareToken}/e/${page.revocationEpoch}/assets/${a.id}`);
+      }
     }
     return urls;
   }
@@ -422,6 +430,7 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       "User-agent: *",
       "Allow: /",
       "Disallow: /api/",
+      "Disallow: /a/",
       "Disallow: /v/",
       "Disallow: /p/",
       "Disallow: /decline",

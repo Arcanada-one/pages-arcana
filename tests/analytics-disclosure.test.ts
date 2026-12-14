@@ -341,7 +341,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const config = loadConfig({
       DATA_DIR: dataDir,
       API_ORIGIN: "https://arcanada.page",
-      RENDERER_ORIGIN: "https://render.arcanada.page",
+      RENDERER_ORIGIN: "https://arcanada.page",
       PILOT_ALLOWED_SUBJECTS: "pilot-owner",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: "top-secret-mp-key-never-leak"
@@ -407,17 +407,17 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(priv.statusCode).toBe(200);
     expect(tracked).toHaveLength(3);
     expect(tracked[0]).toMatchObject({
-      pageLocation: `https://render.arcanada.page${sharePath}`,
+      pageLocation: `https://arcanada.page${sharePath}`,
       pageTitle: "Analytics Test Page",
       visibility: "unlisted"
     });
     expect(tracked[1]).toMatchObject({
-      pageLocation: `https://render.arcanada.page${sharePath}`,
+      pageLocation: `https://arcanada.page${sharePath}`,
       pageTitle: "Analytics Test Page",
       visibility: "unlisted"
     });
     expect(tracked[2]).toMatchObject({
-      pageLocation: `https://render.arcanada.page/p/${created.id}`,
+      pageLocation: `https://arcanada.page/p/${created.id}`,
       pageTitle: "Analytics Test Page",
       visibility: "private"
     });
@@ -452,14 +452,14 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const configured = loadConfig({
       DATA_DIR: dataDir,
       API_ORIGIN: "https://arcanada.page",
-      RENDERER_ORIGIN: "https://render.arcanada.page",
+      RENDERER_ORIGIN: "https://arcanada.page",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: "top-secret-mp-key-never-leak"
     });
     const unconfigured = loadConfig({
       DATA_DIR: dataDir,
       API_ORIGIN: "https://arcanada.page",
-      RENDERER_ORIGIN: "https://render.arcanada.page",
+      RENDERER_ORIGIN: "https://arcanada.page",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: ""
     });
@@ -478,7 +478,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(tracker.isConfigured()).toBe(true);
 
     const ok = await tracker.trackPageView({
-      pageLocation: "https://render.arcanada.page/v/sh_test123",
+      pageLocation: "https://arcanada.page/bQ2Jm6Mt",
       pageTitle: "Shared Report",
       visibility: "unlisted",
       clientHint: "203.0.113.10|Mozilla/5.0"
@@ -492,7 +492,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(events).toHaveLength(1);
     expect(events[0]!.name).toBe("page_view");
     expect(events[0]!.params).toMatchObject({
-      page_location: "https://render.arcanada.page/v/sh_test123",
+      page_location: "https://arcanada.page/bQ2Jm6Mt",
       page_title: "Shared Report",
       page_visibility: "unlisted",
       engagement_time_msec: 100
@@ -503,7 +503,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const disabledTracker = new Ga4MeasurementProtocolTracker(unconfigured, metrics, fakeFetch);
     expect(disabledTracker.isConfigured()).toBe(false);
     const skipped = await disabledTracker.trackPageView({
-      pageLocation: "https://render.arcanada.page/v/sh_test123",
+      pageLocation: "https://arcanada.page/bQ2Jm6Mt",
       pageTitle: "Shared Report",
       visibility: "unlisted"
     });

@@ -209,11 +209,19 @@ describe("PA-02 Auth Arcana integration and scoped free entitlement", () => {
     expect(userPrincipal.scopes.has("pages:read")).toBe(true);
   });
 
-  it("refuses configuration where renderer and API share the same origin", () => {
+  it("allows single-domain opaque-origin sandbox mode (RENDERER_ORIGIN === API_ORIGIN) while still refusing RENDERER_ORIGIN === AUTH_ISSUER", () => {
+    const singleDomain = loadConfig({
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://arcanada.page"
+    });
+    expect(singleDomain.apiOrigin).toBe("https://arcanada.page");
+    expect(singleDomain.rendererOrigin).toBe("https://arcanada.page");
+
     expect(() =>
       loadConfig({
         API_ORIGIN: "https://arcanada.page",
-        RENDERER_ORIGIN: "https://arcanada.page"
+        RENDERER_ORIGIN: "https://auth.arcanada.ai",
+        AUTH_ISSUER: "https://auth.arcanada.ai"
       })
     ).toThrowError(/Security invariant violation/);
   });

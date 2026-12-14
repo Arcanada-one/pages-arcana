@@ -402,8 +402,118 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
 
     // New epoch-2 media URL works
     const newMediaPath = new URL(reshared.assets[0].unlistedAssetUrl).pathname;
-    expect(newMediaPath).toContain(`/e/2/assets/${asset.id}`);
+    expect(newMediaPath).toBe(`/a/${reshared.shortCode}/2/${asset.id}`);
     const newMediaRes = await renderer.inject({ method: "GET", url: newMediaPath });
     expect(newMediaRes.statusCode).toBe(200);
+  });
+
+  it("PA-15: serves GET /:shortCode with opaque-origin CSP sandbox, /a/ assets, legacy /v/ 301 redirects, and backfills legacy SQLite rows", async () => {
+    const dataDir = fs.mkdtempSync(path.join(tmpDir, "pa15-"));
+    const config = loadConfig({
+      DATA_DIR: dataDir,
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://arcanada.page",
+      PILOT_ALLOWED_SUBJECTS: "pilot-owner"
+    });
+    const localStore = new PagesStore(config);
+    const verifier = new AuthArcanaVerifier({
+      issuer: config.authIssuer,
+      jwksUri: config.authJwksUri,
+      audience: config.authAudience,
+      localJwks
+    });
+    const metrics = new PilotMetrics();
+    const cache = new RenderCache(100);
+    const api = createApiApp({ config, store: localStore, verifier, metrics, cachePurger: cache });
+    const renderer = createRendererApp({ config, store: localStore, verifier, metrics, cache });
+
+    const ownerToken = await mint("pilot-owner", "pages:read pages:write pages:share");
+    const page = (
+      await api.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: {
+          title: "PA-15 Root Domain Page",
+          archetype: "report",
+          html: '<p>Hello root domain</p><img src="assets/pic.png" alt="pic">',
+          css: ""
+        }
+      })
+    ).json();
+    const asset = (
+      await api.inject({
+        method: "POST",
+        url: `/api/v1/pages/${page.id}/assets`,
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: {
+          filename: "pic.png",
+          mimeType: "image/png",
+          contentBase64: TINY_PNG.toString("base64")
+        }
+      })
+    ).json();
+    const shared = (
+      await api.inject({
+        method: "POST",
+        url: `/api/v1/pages/${page.id}/share`,
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: { visibility: "unlisted" }
+      })
+    ).json();
+
+    expect(shared.shortCode).toMatch(/^[0-9a-zA-Z]{8}$/);
+    expect(shared.shareUrl).toBe(`https://arcanada.page/${shared.shortCode}`);
+    expect(shared.links.unlisted).toBe(`https://arcanada.page/${shared.shortCode}`);
+    expect(shared.assets[0].unlistedAssetUrl).toBe(
+      `https://arcanada.page/a/${shared.shortCode}/1/${asset.id}`
+    );
+
+    // Direct GET /:shortCode -> 200 with opaque-origin CSP sandbox (NO allow-same-origin)
+    const directRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    expect(directRes.statusCode).toBe(200);
+    const csp = String(directRes.headers["content-security-policy"]);
+    expect(csp).toContain("sandbox allow-popups allow-popups-to-escape-sandbox");
+    expect(csp).not.toContain("allow-same-origin");
+    expect(csp).toContain("script-src 'none'");
+    expect(csp).toContain("img-src https://arcanada.page");
+    expect(directRes.headers["x-robots-tag"]).toBe("noindex, nofollow");
+    expect(directRes.body).toContain(`/a/${shared.shortCode}/1/${asset.id}`);
+
+    // Invalid shortCode length/format -> 404
+    const badCode = await renderer.inject({ method: "GET", url: "/not-valid-code" });
+    expect(badCode.statusCode).toBe(404);
+
+    // Legacy /v/:shareToken -> 301 https://arcanada.page/:shortCode
+    const storedPage = localStore.getPageById(page.id)!;
+    expect(storedPage.shareToken).toBeTruthy();
+    const legacyRedirect = await renderer.inject({
+      method: "GET",
+      url: `/v/${storedPage.shareToken}`
+    });
+    expect(legacyRedirect.statusCode).toBe(301);
+    expect(legacyRedirect.headers.location).toBe(`https://arcanada.page/${shared.shortCode}`);
+
+    // Legacy /v/:shareToken/e/:epoch/assets/:assetId -> 301 https://arcanada.page/a/:shortCode/:epoch/:assetId
+    const legacyAssetRedirect = await renderer.inject({
+      method: "GET",
+      url: `/v/${storedPage.shareToken}/e/1/assets/${asset.id}`
+    });
+    expect(legacyAssetRedirect.statusCode).toBe(301);
+    expect(legacyAssetRedirect.headers.location).toBe(
+      `https://arcanada.page/a/${shared.shortCode}/1/${asset.id}`
+    );
+
+    // Startup backfill: simulate a legacy unlisted row with NULL short_code, re-open PagesStore
+    const { DatabaseSync } = await import("node:sqlite");
+    localStore.close();
+    const rawDb = new DatabaseSync(path.join(dataDir, "pages-arcana.db"));
+    rawDb.prepare(`UPDATE pages SET short_code = NULL WHERE id = ?`).run(page.id);
+    rawDb.close();
+
+    const reopenedStore = new PagesStore(config);
+    const backfilled = reopenedStore.getPageById(page.id)!;
+    expect(backfilled.shortCode).toMatch(/^[0-9a-zA-Z]{8}$/);
+    reopenedStore.close();
   });
 });
