@@ -3,7 +3,8 @@ declare module "css-tree" {
     type: string;
     name?: string;
     property?: string;
-    value?: CssNode;
+    value?: CssNode | string;
+    prelude?: CssNode | null;
   }
 
   export interface ListItem {
@@ -20,6 +21,7 @@ declare module "css-tree" {
       parseAtrulePrelude?: boolean;
       parseRulePrelude?: boolean;
       parseValue?: boolean;
+      parseCustomProperty?: boolean;
     }
   ): CssNode;
 

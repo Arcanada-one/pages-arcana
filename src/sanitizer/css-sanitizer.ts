@@ -1,7 +1,67 @@
 import * as csstree from "css-tree";
 
-const FORBIDDEN_AT_RULES = new Set(["import", "charset", "namespace", "font-face"]);
+// PA-SEC-04: decisions are taken on the parsed tree with CSS escapes resolved, never on raw text.
+const ALLOWED_AT_RULES = new Set(["media", "supports", "keyframes", "-webkit-keyframes", "container", "layer"]);
 const FORBIDDEN_PROPERTIES = new Set(["behavior", "-moz-binding"]);
+const FORBIDDEN_FUNCTIONS = new Set([
+  "url",
+  "image",
+  "image-set",
+  "-webkit-image-set",
+  "cross-fade",
+  "-webkit-cross-fade",
+  "element",
+  "-moz-element",
+  "paint",
+  "src",
+  "expression"
+]);
+const FORBIDDEN_TEXT = [
+  "url(",
+  "image(",
+  "image-set(",
+  "cross-fade(",
+  "element(",
+  "paint(",
+  "src(",
+  "expression(",
+  "javascript:",
+  "vbscript:",
+  "data:"
+];
+
+/** Resolves CSS escapes (CSS Syntax 4.3.7) so text can be compared as the browser reads it. */
+export function unescapeCss(text: string): string {
+  return text.replace(/\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|([^\n\r\f0-9a-fA-F]))/g, (_m, hex?: string, ch?: string) => {
+    if (hex === undefined) return ch ?? "";
+    const code = parseInt(hex, 16);
+    return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? "\ufffd" : String.fromCodePoint(code);
+  });
+}
+
+function decodedName(name: string): string {
+  return unescapeCss(name).toLowerCase();
+}
+
+function textIsForbidden(text: string): boolean {
+  const plain = unescapeCss(text).toLowerCase().replace(/\s+/g, "");
+  return FORBIDDEN_TEXT.some((needle) => plain.includes(needle));
+}
+
+function subtreeIsForbidden(node: csstree.CssNode | string | null | undefined): boolean {
+  if (!node) return false;
+  if (typeof node === "string") return textIsForbidden(node);
+  let forbidden = false;
+  csstree.walk(node, {
+    enter(inner) {
+      if (forbidden) return;
+      if (inner.type === "Url") forbidden = true;
+      else if (inner.type === "Function" && FORBIDDEN_FUNCTIONS.has(decodedName(inner.name ?? ""))) forbidden = true;
+      else if (inner.type === "Raw" && typeof inner.value === "string" && textIsForbidden(inner.value)) forbidden = true;
+    }
+  });
+  return forbidden || textIsForbidden(csstree.generate(node));
+}
 
 export interface SanitizedCssResult {
   css: string;
@@ -20,7 +80,8 @@ export function sanitizeCss(rawCss: string): SanitizedCssResult {
     ast = csstree.parse(rawCss, {
       parseAtrulePrelude: true,
       parseRulePrelude: true,
-      parseValue: true
+      parseValue: true,
+      parseCustomProperty: true
     });
   } catch {
     // Fail closed on unparseable CSS rather than passing raw bytes through
@@ -32,32 +93,15 @@ export function sanitizeCss(rawCss: string): SanitizedCssResult {
       if (!list || !item) return;
 
       if (node.type === "Atrule" && typeof node.name === "string") {
-        const name = node.name.toLowerCase();
-        if (FORBIDDEN_AT_RULES.has(name)) {
+        if (!ALLOWED_AT_RULES.has(decodedName(node.name)) || subtreeIsForbidden(node.prelude)) {
           list.remove(item);
           strippedRules++;
           return;
         }
       }
 
-      if (node.type === "Declaration" && typeof node.property === "string" && node.value) {
-        const prop = node.property.toLowerCase();
-        if (FORBIDDEN_PROPERTIES.has(prop)) {
-          list.remove(item);
-          strippedRules++;
-          return;
-        }
-        const generated = csstree.generate(node.value).toLowerCase();
-        // Block all url(...), expression(...), javascript:, data:, vbscript: in CSS values
-        // to eliminate third-party CSS tracking beacons and script injection vectors.
-        if (
-          generated.includes("url(") ||
-          generated.includes("image-set(") ||
-          generated.includes("expression(") ||
-          generated.includes("javascript:") ||
-          generated.includes("vbscript:") ||
-          generated.includes("data:")
-        ) {
+      if (node.type === "Declaration" && typeof node.property === "string") {
+        if (FORBIDDEN_PROPERTIES.has(decodedName(node.property)) || subtreeIsForbidden(node.value)) {
           list.remove(item);
           strippedRules++;
           return;
