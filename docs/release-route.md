@@ -25,6 +25,6 @@ Every commit pushed to `main` is verified locally on the development host before
 3. When production host enrollment (subdomain DNS, reverse proxy TLS vhosts for separate API and renderer origins, Auth Arcana client enrollment, and compose-broker allowlist) is complete, deployment activates the verified container image via the host compose broker, waits for `/health` and `/ready` on both `127.0.0.1:3810` (API) and `127.0.0.1:3811` (Renderer), and verifies the served `commit` revision matches `$GITHUB_SHA`.
 4. **Rollback:** If post-activation health or version verification fails, the previous healthy container image is restored immediately. Normal code rollback is a corrective/revert commit pushed to `main`, preserving linear history.
 
-## 4. Subdomain Staging Prerequisite
+## 4. Production Domains
 
-No new domain purchase or paid infrastructure is performed during the internal pilot. Production staging uses existing Arcanada subdomains (`pages.arcanada.ai` for API/landing and a strictly separate renderer origin such as `pages-render.arcanada.ai`) only after inventory and TLS/DNS provisioning are confirmed.
+Production runs on `https://arcanada.page` (Control API & landing, `www.arcanada.page` -> 301) and the strictly separate renderer origin `https://render.arcanada.page`. Legacy subdomains `https://pages.arcanada.ai` and `https://pages-render.arcanada.ai` are preserved as permanent 301/API-compatible aliases so no existing links break.

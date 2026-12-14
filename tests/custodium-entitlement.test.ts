@@ -42,8 +42,8 @@ describe("PA-05 C126/C261/C125: producer-owned versioned Custodium personal enti
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "run-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
-      API_ORIGIN: "https://pages.arcanada.ai",
-      RENDERER_ORIGIN: "https://pages-render.arcanada.ai",
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://render.arcanada.page",
       PILOT_ALLOWED_SUBJECTS: "user-A,user-B",
       MAX_ACTIVE_PAGES_PER_ACCOUNT: "2"
     });

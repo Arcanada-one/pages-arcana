@@ -9,6 +9,8 @@ Standard: ProjectCanon/v1.
 | Project | Pages Arcana |
 | Repository | Arcanada-one/pages-arcana |
 | Space | arcanada |
+| Primary URL | https://arcanada.page (legacy alias https://pages.arcanada.ai -> 301 / API compatible) |
+| Renderer URL | https://render.arcanada.page (legacy alias https://pages-render.arcanada.ai -> 301) |
 | Task prefix / Muneral project | PA / aup (canonical task UUIDs tracked in authorized private delivery receipts) |
 | Owner role(s) | Arcana-SWE (engineering owner); DEUS-Arcana (canon, rules, autonomy verification) |
 | Integrator | Arcana-SWE |

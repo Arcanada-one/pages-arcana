@@ -1,7 +1,8 @@
 # Production compose stack for Pages Arcana.
 # Runs the Control API (127.0.0.1:3810) and Isolated Renderer (127.0.0.1:3811)
 # as two strictly separate HTTP origins behind separate reverse-proxy vhosts
-# (pages.arcanada.ai and pages-render.arcanada.ai), sharing the SQLite store,
+# (arcanada.page and render.arcanada.page; legacy aliases pages.arcanada.ai
+# and pages-render.arcanada.ai redirect via 301), sharing the SQLite store,
 # in-process render cache invalidation, and runtime metrics.
 
 services:

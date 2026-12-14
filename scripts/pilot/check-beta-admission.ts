@@ -42,8 +42,8 @@ async function main() {
   const livePilotPath = path.join(reportsDir, "pilot-evidence-live.json");
   const evaluatedAt = new Date().toISOString();
 
-  const apiOrigin = (process.env.LIVE_API_ORIGIN ?? "https://pages.arcanada.ai").replace(/\/+$/, "");
-  const rendererOrigin = (process.env.LIVE_RENDERER_ORIGIN ?? "https://pages-render.arcanada.ai").replace(/\/+$/, "");
+  const apiOrigin = (process.env.LIVE_API_ORIGIN ?? "https://arcanada.page").replace(/\/+$/, "");
+  const rendererOrigin = (process.env.LIVE_RENDERER_ORIGIN ?? "https://render.arcanada.page").replace(/\/+$/, "");
   const authIssuer = (process.env.AUTH_ISSUER ?? "https://auth.arcanada.ai").replace(/\/+$/, "");
   const ecosystemCardUrl = process.env.ECOSYSTEM_CARD_URL ?? "https://arcanada.ai/en/ecosystem/pages-arcana";
 

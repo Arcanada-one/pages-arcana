@@ -20,8 +20,8 @@ export interface LiveScenarioResult {
 
 export async function runLivePilot(): Promise<void> {
   const startedAt = new Date().toISOString();
-  const apiOrigin = (process.env.LIVE_API_ORIGIN ?? "https://pages.arcanada.ai").replace(/\/+$/, "");
-  const rendererOrigin = (process.env.LIVE_RENDERER_ORIGIN ?? "https://pages-render.arcanada.ai").replace(/\/+$/, "");
+  const apiOrigin = (process.env.LIVE_API_ORIGIN ?? "https://arcanada.page").replace(/\/+$/, "");
+  const rendererOrigin = (process.env.LIVE_RENDERER_ORIGIN ?? "https://render.arcanada.page").replace(/\/+$/, "");
   const authIssuer = (process.env.AUTH_ISSUER ?? "https://auth.arcanada.ai").replace(/\/+$/, "");
   const pilotToken = process.env.LIVE_PILOT_TOKEN ?? "";
   const opsToken = process.env.LIVE_OPS_TOKEN ?? "";
@@ -90,7 +90,7 @@ export async function runLivePilot(): Promise<void> {
     // L01: Dual-origin HTTPS TLS, health, ready, landing stub
     await runScenario(
       "L01_live_dual_origin_tls_and_health",
-      "Verify live HTTPS TLS, health, readiness, and distinct origins on pages.arcanada.ai and pages-render.arcanada.ai",
+      "Verify live HTTPS TLS, health, readiness, and distinct origins on arcanada.page and render.arcanada.page",
       async () => {
         assert.notEqual(new URL(apiOrigin).origin, new URL(rendererOrigin).origin);
         const [apiHealthRes, apiReadyRes, renHealthRes, renReadyRes, landingRes] = await Promise.all([
@@ -172,7 +172,7 @@ export async function runLivePilot(): Promise<void> {
     let sharedAssetUrl = "";
     await runScenario(
       "L03_live_dashboard_asset_and_dual_origin_render",
-      "Publish dashboard + PNG asset via pages.arcanada.ai and verify isolated rendering + cookie stripping on pages-render.arcanada.ai",
+      "Publish dashboard + PNG asset via arcanada.page and verify isolated rendering + cookie stripping on render.arcanada.page",
       async () => {
         const createRes = await apiFetch(
           "/api/v1/pages",
@@ -318,7 +318,7 @@ export async function runLivePilot(): Promise<void> {
       }
     );
 
-    // L06: Live Custodium MCP round-trip over https://pages.arcanada.ai
+    // L06: Live Custodium MCP round-trip over https://arcanada.page
     await runScenario(
       "L06_live_custodium_mcp_roundtrip",
       "Execute Custodium MCP search -> describe -> execute (create, share, render, revoke, delete) against live HTTPS origins",

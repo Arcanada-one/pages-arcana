@@ -221,11 +221,11 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     archStep1Desc: "Sends HTML, CSS, and bounded raster images with scoped Bearer credentials.",
     archArrow1: "POST /api/v1/pages · pages.artifact.publish/1",
     archStep2Title: "Control API",
-    archStep2Host: "pages.arcanada.ai",
+    archStep2Host: "arcanada.page",
     archStep2Desc: "Verifies JWKS scopes, enforces quotas, validates binary assets, and manages revocation epochs.",
     archArrow2: "Sanitized HTML + CSS · opaque share token",
     archStep3Title: "Isolated Renderer",
-    archStep3Host: "pages-render.arcanada.ai",
+    archStep3Host: "render.arcanada.page",
     archStep3Desc: "Serves sandboxed zero-JS output with script-src 'none', zero cookies, and instant cache invalidation.",
     archetypesHeading: "Four artifact archetypes",
     archetypesDesc:
@@ -297,7 +297,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     securityItems: [
       {
         title: "Separate renderer origin",
-        description: "Artifacts render exclusively on pages-render.arcanada.ai with zero cookies and strict COOP/CORP headers."
+        description: "Artifacts render exclusively on render.arcanada.page with zero cookies and strict COOP/CORP headers."
       },
       {
         title: "Zero-JS sandbox (script-src 'none')",
@@ -366,11 +366,11 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     archStep1Desc: "Передаёт HTML, CSS и ограниченные растровые изображения с Bearer-токеном.",
     archArrow1: "POST /api/v1/pages · pages.artifact.publish/1",
     archStep2Title: "Control API",
-    archStep2Host: "pages.arcanada.ai",
+    archStep2Host: "arcanada.page",
     archStep2Desc: "Проверяет JWKS и скоупы, контролирует квоты, валидирует изображения и эпохи отзыва.",
     archArrow2: "Очищенный HTML + CSS · непрозрачный токен",
     archStep3Title: "Изолированный рендерер",
-    archStep3Host: "pages-render.arcanada.ai",
+    archStep3Host: "render.arcanada.page",
     archStep3Desc: "Отдаёт песочницу без JS (script-src 'none'), без cookie и с мгновенной очисткой кэша.",
     archetypesHeading: "Четыре архетипа артефактов",
     archetypesDesc:
@@ -442,7 +442,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     securityItems: [
       {
         title: "Выделенный домен рендерера",
-        description: "Артефакты открываются только на pages-render.arcanada.ai без cookie и со строгими заголовками COOP/CORP."
+        description: "Артефакты открываются только на render.arcanada.page без cookie и со строгими заголовками COOP/CORP."
       },
       {
         title: "Песочница без JS (script-src 'none')",
@@ -511,11 +511,11 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     archStep1Desc: "携带受限权限的 Bearer 令牌，提交 HTML、CSS 与受限光栅图片。",
     archArrow1: "POST /api/v1/pages · pages.artifact.publish/1",
     archStep2Title: "控制平面 API",
-    archStep2Host: "pages.arcanada.ai",
+    archStep2Host: "arcanada.page",
     archStep2Desc: "验证 JWKS 权限范围、执行配额与二进制图片校验，并管理链接撤销纪元。",
     archArrow2: "净化后的 HTML + CSS · 不可预测分享令牌",
     archStep3Title: "隔离渲染源站",
-    archStep3Host: "pages-render.arcanada.ai",
+    archStep3Host: "render.arcanada.page",
     archStep3Desc: "以 script-src 'none' 零脚本沙箱渲染，无 Cookie 传递，撤销时即时清除缓存。",
     archetypesHeading: "四种核心产物形态",
     archetypesDesc: "专为自动化流程、工程工具与 AI 智能体生成的结构化可视化输出而设计。",
@@ -584,7 +584,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     securityItems: [
       {
         title: "独立渲染源站隔离",
-        description: "所有产物仅在 pages-render.arcanada.ai 渲染，不携带 Cookie，并启用严格 COOP/CORP 安全响应头。"
+        description: "所有产物仅在 render.arcanada.page 渲染，不携带 Cookie，并启用严格 COOP/CORP 安全响应头。"
       },
       {
         title: "零 JS 沙箱（script-src 'none'）",
@@ -626,7 +626,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
   }
 };
 
-const HTTP_CREATE_SNIPPET = `curl -X POST https://pages.arcanada.ai/api/v1/pages \\
+const HTTP_CREATE_SNIPPET = `curl -X POST https://arcanada.page/api/v1/pages \\
   -H "Authorization: Bearer $OIDC_ACCESS_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -636,14 +636,14 @@ const HTTP_CREATE_SNIPPET = `curl -X POST https://pages.arcanada.ai/api/v1/pages
     "css": "body { font-family: system-ui; }"
   }'`;
 
-const HTTP_SHARE_SNIPPET = `curl -X POST https://pages.arcanada.ai/api/v1/pages/$PAGE_ID/share \\
+const HTTP_SHARE_SNIPPET = `curl -X POST https://arcanada.page/api/v1/pages/$PAGE_ID/share \\
   -H "Authorization: Bearer $OIDC_ACCESS_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"visibility": "unlisted"}'
 
-# -> { "links": { "unlisted": "https://pages-render.arcanada.ai/v/<opaque-token>" } }`;
+# -> { "links": { "unlisted": "https://render.arcanada.page/v/<opaque-token>" } }`;
 
-const HTTP_REVOKE_SNIPPET = `curl -X POST https://pages.arcanada.ai/api/v1/pages/$PAGE_ID/revoke \\
+const HTTP_REVOKE_SNIPPET = `curl -X POST https://arcanada.page/api/v1/pages/$PAGE_ID/revoke \\
   -H "Authorization: Bearer $OIDC_ACCESS_TOKEN"
 
 # -> { "revoked": true, "visibility": "private", "cachePurged": true }`;

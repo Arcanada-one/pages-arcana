@@ -212,8 +212,8 @@ describe("PA-02 Auth Arcana integration and scoped free entitlement", () => {
   it("refuses configuration where renderer and API share the same origin", () => {
     expect(() =>
       loadConfig({
-        API_ORIGIN: "https://pages.arcanada.ai",
-        RENDERER_ORIGIN: "https://pages.arcanada.ai"
+        API_ORIGIN: "https://arcanada.page",
+        RENDERER_ORIGIN: "https://arcanada.page"
       })
     ).toThrowError(/Security invariant violation/);
   });

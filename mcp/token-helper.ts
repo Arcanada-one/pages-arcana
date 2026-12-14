@@ -16,7 +16,7 @@ import path from "node:path";
 
 const ISSUER = process.env.AUTH_ISSUER ?? "https://auth.arcanada.ai";
 const CLIENT_ID = "pages-arcana-web";
-const RESOURCE = process.env.PAGES_RESOURCE ?? "https://pages.arcanada.ai";
+const RESOURCE = process.env.PAGES_RESOURCE ?? "https://arcanada.page";
 const SCOPE = "openid offline_access pages:read pages:write pages:share";
 const STORE =
   process.env.PAGES_REFRESH_TOKEN_FILE ??

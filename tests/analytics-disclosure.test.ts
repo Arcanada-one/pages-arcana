@@ -47,8 +47,8 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "api-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
-      API_ORIGIN: "https://pages.arcanada.ai",
-      RENDERER_ORIGIN: "https://pages-render.arcanada.ai",
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://render.arcanada.page",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: "top-secret-mp-key-never-leak",
       GSC_VERIFICATION_TOKEN: "gsc-verify-token-example"
@@ -185,11 +185,11 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingEn.headers["content-language"]).toBe("en");
     expect(landingEn.headers["set-cookie"]).toBeUndefined();
     expect(landingEn.body).toContain('<html lang="en" data-page-lang="en">');
-    expect(landingEn.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/en/">');
-    expect(landingEn.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
-    expect(landingEn.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
-    expect(landingEn.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/">');
-    expect(landingEn.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingEn.body).toContain('<link rel="canonical" href="https://arcanada.page/en/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="en" href="https://arcanada.page/en/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="ru" href="https://arcanada.page/ru/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://arcanada.page/zh-Hans/">');
+    expect(landingEn.body).toContain('<link rel="alternate" hreflang="x-default" href="https://arcanada.page/en/">');
     expect(landingEn.body).toContain('<link rel="stylesheet" href="/landing.css">');
     expect(landingEn.body).toContain('<script src="/site-ui.js"></script>');
     expect(landingEn.body).not.toContain("<style>");
@@ -251,11 +251,11 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingRu.headers["content-language"]).toBe("ru");
     expect(landingRu.headers["set-cookie"]).toBeUndefined();
     expect(landingRu.body).toContain('<html lang="ru" data-page-lang="ru">');
-    expect(landingRu.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/ru/">');
-    expect(landingRu.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
-    expect(landingRu.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
-    expect(landingRu.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/">');
-    expect(landingRu.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingRu.body).toContain('<link rel="canonical" href="https://arcanada.page/ru/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="en" href="https://arcanada.page/en/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="ru" href="https://arcanada.page/ru/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://arcanada.page/zh-Hans/">');
+    expect(landingRu.body).toContain('<link rel="alternate" hreflang="x-default" href="https://arcanada.page/en/">');
     expect(landingRu.body).toContain('<link rel="stylesheet" href="/landing.css">');
     expect(landingRu.body).toContain('<script src="/site-ui.js"></script>');
     expect(landingRu.body).toContain("Жизнь одного человека имеет значение");
@@ -272,11 +272,11 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingZh.headers["content-language"]).toBe("zh-Hans");
     expect(landingZh.headers["set-cookie"]).toBeUndefined();
     expect(landingZh.body).toContain('<html lang="zh-Hans" data-page-lang="zh-Hans">');
-    expect(landingZh.body).toContain('<link rel="canonical" href="https://pages.arcanada.ai/zh-Hans/">');
-    expect(landingZh.body).toContain('<link rel="alternate" hreflang="en" href="https://pages.arcanada.ai/en/">');
-    expect(landingZh.body).toContain('<link rel="alternate" hreflang="ru" href="https://pages.arcanada.ai/ru/">');
-    expect(landingZh.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/">');
-    expect(landingZh.body).toContain('<link rel="alternate" hreflang="x-default" href="https://pages.arcanada.ai/en/">');
+    expect(landingZh.body).toContain('<link rel="canonical" href="https://arcanada.page/zh-Hans/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="en" href="https://arcanada.page/en/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="ru" href="https://arcanada.page/ru/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="zh-Hans" href="https://arcanada.page/zh-Hans/">');
+    expect(landingZh.body).toContain('<link rel="alternate" hreflang="x-default" href="https://arcanada.page/en/">');
     expect(landingZh.body).toContain("每一个人的生命都至关重要");
     expect(landingZh.body).toContain('href="https://arcanada.ai/zh-Hans/ecosystem/pages-arcana"');
     expect(landingZh.body).toContain("完全不提供隐私与保密性保障");
@@ -325,23 +325,23 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(robots.body).toContain("Disallow: /v/");
     expect(robots.body).toContain("Disallow: /p/");
     expect(robots.body).toContain("Disallow: /api/");
-    expect(robots.body).toContain("Sitemap: https://pages.arcanada.ai/sitemap.xml");
+    expect(robots.body).toContain("Sitemap: https://arcanada.page/sitemap.xml");
 
     const sitemap = await api.inject({ method: "GET", url: "/sitemap.xml" });
     expect(sitemap.statusCode).toBe(200);
-    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/en/</loc>");
-    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/ru/</loc>");
-    expect(sitemap.body).toContain("<loc>https://pages.arcanada.ai/zh-Hans/</loc>");
-    expect(sitemap.body).toContain('hreflang="zh-Hans" href="https://pages.arcanada.ai/zh-Hans/"');
-    expect(sitemap.body).not.toContain("<loc>https://pages.arcanada.ai/</loc>");
+    expect(sitemap.body).toContain("<loc>https://arcanada.page/en/</loc>");
+    expect(sitemap.body).toContain("<loc>https://arcanada.page/ru/</loc>");
+    expect(sitemap.body).toContain("<loc>https://arcanada.page/zh-Hans/</loc>");
+    expect(sitemap.body).toContain('hreflang="zh-Hans" href="https://arcanada.page/zh-Hans/"');
+    expect(sitemap.body).not.toContain("<loc>https://arcanada.page/</loc>");
   });
 
   it("preserves zero-JS sandbox on rendered pages, emits X-Robots-Tag noindex/nofollow, shows compact EN/RU notice, and tracks via server-side GA4 MP", async () => {
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "ren-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
-      API_ORIGIN: "https://pages.arcanada.ai",
-      RENDERER_ORIGIN: "https://pages-render.arcanada.ai",
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://render.arcanada.page",
       PILOT_ALLOWED_SUBJECTS: "pilot-owner",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: "top-secret-mp-key-never-leak"
@@ -407,17 +407,17 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(priv.statusCode).toBe(200);
     expect(tracked).toHaveLength(3);
     expect(tracked[0]).toMatchObject({
-      pageLocation: `https://pages-render.arcanada.ai${sharePath}`,
+      pageLocation: `https://render.arcanada.page${sharePath}`,
       pageTitle: "Analytics Test Page",
       visibility: "unlisted"
     });
     expect(tracked[1]).toMatchObject({
-      pageLocation: `https://pages-render.arcanada.ai${sharePath}`,
+      pageLocation: `https://render.arcanada.page${sharePath}`,
       pageTitle: "Analytics Test Page",
       visibility: "unlisted"
     });
     expect(tracked[2]).toMatchObject({
-      pageLocation: `https://pages-render.arcanada.ai/p/${created.id}`,
+      pageLocation: `https://render.arcanada.page/p/${created.id}`,
       pageTitle: "Analytics Test Page",
       visibility: "private"
     });
@@ -434,7 +434,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(view1.body).toContain('<meta name="robots" content="noindex, nofollow">');
     expect(view1.body).toContain("No privacy / confidentiality");
     expect(view1.body).toContain("Без приватности и конфиденциальности");
-    expect(view1.body).toContain('href="https://pages.arcanada.ai/decline"');
+    expect(view1.body).toContain('href="https://arcanada.page/decline"');
 
     // Renderer robots.txt & /decline
     const renRobots = await renderer.inject({ method: "GET", url: "/robots.txt" });
@@ -451,15 +451,15 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "ga4-mp-"));
     const configured = loadConfig({
       DATA_DIR: dataDir,
-      API_ORIGIN: "https://pages.arcanada.ai",
-      RENDERER_ORIGIN: "https://pages-render.arcanada.ai",
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://render.arcanada.page",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: "top-secret-mp-key-never-leak"
     });
     const unconfigured = loadConfig({
       DATA_DIR: dataDir,
-      API_ORIGIN: "https://pages.arcanada.ai",
-      RENDERER_ORIGIN: "https://pages-render.arcanada.ai",
+      API_ORIGIN: "https://arcanada.page",
+      RENDERER_ORIGIN: "https://render.arcanada.page",
       GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
       GA4_API_SECRET: ""
     });
@@ -478,7 +478,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(tracker.isConfigured()).toBe(true);
 
     const ok = await tracker.trackPageView({
-      pageLocation: "https://pages-render.arcanada.ai/v/sh_test123",
+      pageLocation: "https://render.arcanada.page/v/sh_test123",
       pageTitle: "Shared Report",
       visibility: "unlisted",
       clientHint: "203.0.113.10|Mozilla/5.0"
@@ -492,7 +492,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(events).toHaveLength(1);
     expect(events[0]!.name).toBe("page_view");
     expect(events[0]!.params).toMatchObject({
-      page_location: "https://pages-render.arcanada.ai/v/sh_test123",
+      page_location: "https://render.arcanada.page/v/sh_test123",
       page_title: "Shared Report",
       page_visibility: "unlisted",
       engagement_time_msec: 100
@@ -503,7 +503,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const disabledTracker = new Ga4MeasurementProtocolTracker(unconfigured, metrics, fakeFetch);
     expect(disabledTracker.isConfigured()).toBe(false);
     const skipped = await disabledTracker.trackPageView({
-      pageLocation: "https://pages-render.arcanada.ai/v/sh_test123",
+      pageLocation: "https://render.arcanada.page/v/sh_test123",
       pageTitle: "Shared Report",
       visibility: "unlisted"
     });

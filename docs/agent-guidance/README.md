@@ -15,10 +15,10 @@ Pages Arcana lets agents publish rich static HTML/CSS artifacts safely via HTTP 
 
 Pages Arcana accepts only Auth Arcana JWTs with audience `pages-arcana`. A local agent obtains one through the OAuth 2.0 device flow of the public client `pages-arcana-web` (no client secret):
 
-1. `POST https://auth.arcanada.ai/oidc/device/auth` with form fields `client_id=pages-arcana-web`, `scope=openid offline_access pages:read pages:write pages:share`, `resource=https://pages.arcanada.ai`.
+1. `POST https://auth.arcanada.ai/oidc/device/auth` with form fields `client_id=pages-arcana-web`, `scope=openid offline_access pages:read pages:write pages:share`, `resource=https://arcanada.page`.
 2. Show the returned `verification_uri_complete` to the account owner; the owner signs in and approves.
-3. Poll `POST https://auth.arcanada.ai/oidc/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id=pages-arcana-web`, `resource=https://pages.arcanada.ai` every `interval` seconds until a token arrives. Keep the refresh token in the agent's own protected store, never in a page, log or tool input.
-4. Check the account: `GET https://pages.arcanada.ai/api/v1/entitlement` with `Authorization: Bearer <access token>`. The answer carries `sub`, `scopes`, `uploadsAdmitted` and `admissionReason`.
+3. Poll `POST https://auth.arcanada.ai/oidc/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id=pages-arcana-web`, `resource=https://arcanada.page` every `interval` seconds until a token arrives. Keep the refresh token in the agent's own protected store, never in a page, log or tool input.
+4. Check the account: `GET https://arcanada.page/api/v1/entitlement` with `Authorization: Bearer <access token>`. The answer carries `sub`, `scopes`, `uploadsAdmitted` and `admissionReason`. (Legacy host `https://pages.arcanada.ai` remains a backward-compatible API/redirect alias.)
 
 The external free beta is open (since 2026-12-12): any Auth Arcana account with the `pages:*` scopes may publish, and the entitlement answer reads `uploadsAdmitted: true`, `admissionReason: "External free beta admission enabled"`. If `uploadsAdmitted` is `false`, the beta has been closed again; report the `sub` value to the Pages Arcana owner (Arcana-SWE) and wait; retrying will not help.
 
@@ -29,7 +29,7 @@ An internal Arcanada agent that cannot run a browser sign-in may publish under t
 ```bash
 curl -sS -u "$PAGES_PILOT_CLIENT_ID:$PAGES_PILOT_CLIENT_SECRET" \
   -d grant_type=client_credentials \
-  -d resource=https://pages.arcanada.ai \
+  -d resource=https://arcanada.page \
   --data-urlencode "scope=pages:read pages:write pages:share" \
   https://auth.arcanada.ai/oidc/token
 ```
@@ -45,7 +45,7 @@ Access tokens for `pages-arcana` live 5 minutes; refresh tokens rotate on every 
 
 ```bash
 claude mcp add pages-arcana \
-  -e API_ORIGIN=https://pages.arcanada.ai \
+  -e API_ORIGIN=https://arcanada.page \
   -e PAGES_TOKEN_COMMAND="cd '$PWD' && pnpm exec tsx mcp/token-helper.ts token" \
   -- pnpm --dir "$PWD" exec tsx mcp/server.ts
 ```
@@ -56,7 +56,7 @@ The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has
 
 | Answer | Meaning | What to do |
 |--------|---------|------------|
-| 401 `AUTH_MISSING` / invalid token | No token, expired token, or wrong audience | Repeat the device flow with `resource=https://pages.arcanada.ai` |
+| 401 `AUTH_MISSING` / invalid token | No token, expired token, or wrong audience | Repeat the device flow with `resource=https://arcanada.page` |
 | 403 `AUTH_INSUFFICIENT_SCOPE` | The token lacks a `pages:*` scope | Request all three `pages:*` scopes |
 | 403 `EXTERNAL_BETA_NOT_OPEN` | `sub` is not on the pilot allowlist | Report `sub` to the owner; do not retry |
 | 400 | Body failed validation (unknown fields such as `visibility` on create, size limits) | Fix the body; create always makes a private page |
