@@ -13,15 +13,20 @@ export const CURATED_COMPONENT_STYLES = `
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  padding: 28px 24px 48px;
+  padding: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.55;
   color: var(--pa-text);
   background: var(--pa-bg);
 }
+/* The author frame spans the viewport so a page background set on html/body (scoped to .pa-user) fills the page. */
+.pa-user-frame { contain: layout paint style !important; position: relative !important; isolation: isolate !important; overflow: hidden !important; z-index: 0 !important; flex: 1 0 auto; display: flex; flex-direction: column; }
+.pa-user { position: relative; flex: 1 0 auto; padding: 28px 24px 48px; }
 .pa-root { max-width: 1080px; margin: 0 auto; }
-.pa-user-frame { contain: layout paint style !important; position: relative !important; isolation: isolate !important; overflow: hidden !important; z-index: 0 !important; }
-.pa-user { position: relative; }
+.pa-shell-foot { width: 100%; max-width: 1128px; margin: 0 auto; padding: 0 24px 32px; }
 img { max-width: 100%; height: auto; border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--pa-border); }

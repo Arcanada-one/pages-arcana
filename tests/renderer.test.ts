@@ -226,7 +226,10 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     const footerStart = res.body.indexOf('<footer class="pa-footer">');
     expect(userStart).toBeGreaterThan(0);
     expect(footerStart).toBeGreaterThan(userStart);
-    const userBlock = res.body.slice(userStart, footerStart);
+    const shellFootStart = res.body.indexOf('<div class="pa-shell-foot">');
+    expect(shellFootStart).toBeGreaterThan(userStart);
+    expect(footerStart).toBeGreaterThan(shellFootStart);
+    const userBlock = res.body.slice(userStart, shellFootStart);
     expect(userBlock.trimEnd().endsWith("</div>")).toBe(true);
     // the user container is the only child of a platform frame, so it has no siblings to reach
     const doc = parse(res.body);
@@ -247,6 +250,50 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(userBlock).not.toContain("pa-notice");
     expect(res.body).toContain(".pa-user .pa-footer{display:none}");
     expect(res.body).toContain(".pa-user{color:red}");
+  });
+
+  it("an author page background set on html/body fills the viewport, not a centred column", async () => {
+    const { api, renderer } = buildPair();
+    const ownerToken = await mint("pilot-owner", "pages:read pages:write pages:share");
+    const created = (
+      await api.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: {
+          title: "Dark",
+          archetype: "report",
+          html: "<p>dark page</p>",
+          css: "html,body{background:#0b0b0b;color:#efefef}"
+        }
+      })
+    ).json();
+    const shared = (
+      await api.inject({
+        method: "POST",
+        url: `/api/v1/pages/${created.id}/share`,
+        headers: { authorization: `Bearer ${ownerToken}` },
+        payload: { visibility: "unlisted" }
+      })
+    ).json();
+    const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
+    expect(res.statusCode).toBe(200);
+    // the author's html/body background lands on the container ...
+    expect(res.body).toContain(".pa-user,.pa-user{background:#0b0b0b;color:#efefef}");
+    // ... and the container is full-width: the frame is a direct child of <body>, the width limit sits inside it
+    const doc = parse(res.body);
+    const body = doc.childNodes.find((n: any) => n.tagName === "html").childNodes.find((n: any) => n.tagName === "body");
+    const bodyElements = body.childNodes.filter((c: any) => c.tagName);
+    expect(bodyElements.map((e: any) => e.attrs.find((a: any) => a.name === "class")?.value)).toEqual([
+      "pa-user-frame",
+      "pa-shell-foot"
+    ]);
+    const user = bodyElements[0].childNodes.find((c: any) => c.tagName);
+    const inner = user.childNodes.filter((c: any) => c.tagName);
+    expect(inner).toHaveLength(1);
+    expect(inner[0].attrs).toContainEqual({ name: "class", value: "pa-root" });
+    expect(res.body).toMatch(/\.pa-user-frame\s*\{[^}]*flex:\s*1 0 auto/);
+    expect(res.body).not.toMatch(/\.pa-user-frame\s*\{[^}]*max-width/);
   });
 
   it("enforces immediate revocation across HTML view, bound media asset URLs, and renderer cache", async () => {

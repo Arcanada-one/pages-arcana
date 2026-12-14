@@ -84,10 +84,10 @@ ${CURATED_COMPONENT_STYLES}
   ${safeCss.css ? `<style>\n${safeCss.css}\n  </style>` : ""}
 </head>
 <body>
-  <div class="pa-root">
-    <div class="pa-user-frame"><div class="pa-user">
+  <div class="pa-user-frame"><div class="pa-user"><div class="pa-root">
 ${safeHtml.html}
-    </div></div>
+  </div></div></div>
+  <div class="pa-shell-foot">
     <footer class="pa-footer">
       <div class="pa-notice" role="note" aria-label="No-Privacy and Analytics Notice">
         <p><strong>No privacy / confidentiality (EN):</strong> Using Pages Arcana implies complete absence of privacy. Visits are tracked (including via Google Analytics / Google services, which may share data with third parties) and hosted content may be processed by the platform &mdash; including unlisted link-shared pages and pages shared with Arcanada ecosystem contacts. Demonstration platform only; if this does not suit you, do not use the service and delete your materials.</p>
