@@ -32,7 +32,7 @@ const ConfigSchema = z.object({
   maxTtlDays: z.coerce.number().int().min(1).max(365).default(30),
   // PA-SEC-05: bounded storage. Bytes an account may write (page content + images) per rolling window,
   // a hard cap on everything stored, and how long an expired page stays recoverable before it is purged.
-  maxWriteBytesPerAccountPerWindow: z.coerce.number().int().positive().default(16 * 1024 * 1024),
+  maxWriteBytesPerAccountPerWindow: z.coerce.number().int().positive().default(64 * 1024 * 1024),
   writeBudgetWindowHours: z.coerce.number().int().min(1).max(720).default(24),
   maxTotalStoredBytes: z.coerce.number().int().positive().default(1024 * 1024 * 1024),
   storageAlertRatio: z.coerce.number().min(0.1).max(1).default(0.8),

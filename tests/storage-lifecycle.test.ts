@@ -66,8 +66,7 @@ describe("PA-SEC-05 storage lifecycle", () => {
     expect(fs.existsSync(path.join(dataDir, "blobs", page.id))).toBe(false);
     expect(store.listAssetsForPage(page.id)).toHaveLength(0);
 
-    // after the sweep's truncating checkpoint, the content is in neither the database file nor the WAL
-    store.sweep();
+    // delete itself checkpoints: without any sweep, the content is in neither the database file nor the WAL
     const onDisk = Buffer.concat(
       ["pages-arcana.db", "pages-arcana.db-wal"]
         .map((f) => path.join(dataDir, f))
@@ -76,6 +75,26 @@ describe("PA-SEC-05 storage lifecycle", () => {
     );
     expect(onDisk.includes(Buffer.from("SECRET-MARKER"))).toBe(false);
     expect(onDisk.includes(Buffer.from("Private title"))).toBe(false);
+  });
+
+  it("compactFreePages removes content freed before secure_delete was enabled", () => {
+    const { store, dataDir, dbPath } = makeStore();
+    const page = store.createPage({ ownerSub: "a", title: "t", archetype: "report", html: "<p>" + "OLD-FREED-".repeat(2000) + "</p>", css: "" });
+    store.close();
+    stores = stores.filter((s) => s !== store);
+    const db = new DatabaseSync(dbPath);
+    db.exec(`PRAGMA secure_delete = OFF`);
+    db.prepare(`UPDATE pages SET html = '<p>short</p>' WHERE id = ?`).run(page.id); // frees overflow pages, not zeroed
+    db.exec(`PRAGMA wal_checkpoint(TRUNCATE)`);
+    db.close();
+    const dbFile = path.join(dataDir, "pages-arcana.db");
+    expect(fs.readFileSync(dbFile).includes(Buffer.from("OLD-FREED-"))).toBe(true);
+
+    const { store: reopened } = { store: new PagesStore(loadConfig({ DATA_DIR: dataDir, API_ORIGIN: "http://127.0.0.1:3810", RENDERER_ORIGIN: "http://127.0.0.1:3811" })) };
+    stores.push(reopened);
+    expect(reopened.compactFreePages()).toBeGreaterThan(0);
+    expect(fs.readFileSync(dbFile).includes(Buffer.from("OLD-FREED-"))).toBe(false);
+    expect(reopened.compactFreePages()).toBe(0);
   });
 
   it("sweeper tombstones pages expired longer than the grace period and keeps the recent ones", () => {

@@ -415,8 +415,7 @@ export class PagesStore {
     const pruned = this.db
       .prepare(`DELETE FROM write_ledger WHERE created_at <= ?`)
       .run(now - this.config.writeBudgetWindowHours * 3_600_000);
-    // Move freed content out of the WAL as well: a truncating checkpoint leaves no old frames on disk.
-    this.db.exec(`PRAGMA wal_checkpoint(TRUNCATE)`);
+    this.checkpointWal();
     return {
       expiredTombstoned,
       deletedContentPurged: Number(purged.changes),
@@ -764,7 +763,27 @@ export class PagesStore {
     const existing = this.getPageForOwner(input.pageId, input.ownerSub);
     // PA-SEC-05: delete removes the content, not only the visibility.
     const oldEpoch = this.tombstone(existing, "page_deleted", now);
+    this.checkpointWal();
     return { oldEpoch };
+  }
+
+  /** Copies committed frames into the database and truncates the WAL, so freed content leaves no old frames on disk. */
+  checkpointWal(): void {
+    this.db.exec(`PRAGMA wal_checkpoint(TRUNCATE)`);
+  }
+
+  /**
+   * Rewrites the database when it holds free pages. secure_delete zeroes pages freed from now on; this removes
+   * content freed before it was enabled. Returns the free page count found.
+   */
+  compactFreePages(): number {
+    const row = this.db.prepare(`PRAGMA freelist_count`).get() as { freelist_count: number };
+    const free = Number(row.freelist_count);
+    if (free > 0) {
+      this.db.exec(`VACUUM`);
+      this.checkpointWal();
+    }
+    return free;
   }
 
   addAsset(input: {

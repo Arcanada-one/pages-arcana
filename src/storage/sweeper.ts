@@ -64,6 +64,12 @@ export function startSweeper(store: PagesStore, config: AppConfig, cache?: Sweep
       console.error(JSON.stringify({ event: "pages_sweep_failed", error: String(err) }));
     }
   };
+  try {
+    const freePages = store.compactFreePages();
+    console.log(JSON.stringify({ event: "pages_compact", at: new Date().toISOString(), freePagesFound: freePages }));
+  } catch (err) {
+    console.error(JSON.stringify({ event: "pages_compact_failed", error: String(err) }));
+  }
   tick();
   const timer = setInterval(tick, config.sweepIntervalMinutes * 60_000);
   timer.unref();
