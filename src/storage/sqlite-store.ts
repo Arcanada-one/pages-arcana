@@ -56,7 +56,7 @@ export interface RevocationEventRecord {
 
 export class StoreError extends Error {
   constructor(
-    public readonly statusCode: 400 | 403 | 404 | 409 | 413 | 429,
+    public readonly statusCode: 400 | 403 | 404 | 409 | 413 | 429 | 507,
     public readonly code: string,
     message: string
   ) {
@@ -202,6 +202,7 @@ export class PagesStore {
       PRAGMA journal_mode = WAL;
       PRAGMA foreign_keys = ON;
       PRAGMA busy_timeout = 5000;
+      PRAGMA secure_delete = ON;
 
       CREATE TABLE IF NOT EXISTS pages (
         id TEXT PRIMARY KEY,
@@ -255,6 +256,16 @@ export class PagesStore {
       );
 
       CREATE INDEX IF NOT EXISTS idx_revocations_page ON revocation_events(page_id, created_at);
+
+      -- PA-SEC-05: bytes written per account, for the rolling write budget
+      CREATE TABLE IF NOT EXISTS write_ledger (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_sub TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_write_ledger_owner ON write_ledger(owner_sub, created_at);
     `);
 
     this.ensureShortCodeMigration();
@@ -304,6 +315,113 @@ export class PagesStore {
 
   close(): void {
     this.db.close();
+  }
+
+  /** PA-SEC-05: refuse a write that would exceed the account's rolling byte budget or the total capacity. */
+  private assertWriteAllowed(ownerSub: string, bytes: number, freedBytes: number, now: number): void {
+    const windowStart = now - this.config.writeBudgetWindowHours * 3_600_000;
+    const used = this.db
+      .prepare(`SELECT COALESCE(SUM(bytes), 0) AS b FROM write_ledger WHERE owner_sub = ? AND created_at > ?`)
+      .get(ownerSub, windowStart) as { b: number };
+    if (Number(used.b) + bytes > this.config.maxWriteBytesPerAccountPerWindow) {
+      throw new StoreError(
+        429,
+        "QUOTA_WRITE_BUDGET_EXCEEDED",
+        `Account write budget (${this.config.maxWriteBytesPerAccountPerWindow} bytes per ${this.config.writeBudgetWindowHours} h) exceeded`
+      );
+    }
+    if (this.totalStoredBytes() - freedBytes + bytes > this.config.maxTotalStoredBytes) {
+      throw new StoreError(507, "STORAGE_CAPACITY_EXCEEDED", "Pages Arcana storage capacity reached; try again later");
+    }
+  }
+
+  private recordWrite(ownerSub: string, bytes: number, now: number): void {
+    this.db
+      .prepare(`INSERT INTO write_ledger (owner_sub, bytes, created_at) VALUES (?, ?, ?)`)
+      .run(ownerSub, bytes, now);
+  }
+
+  /** Bytes held for pages that are not deleted, plus every stored image. */
+  totalStoredBytes(): number {
+    const pages = this.db
+      .prepare(`SELECT COALESCE(SUM(html_bytes + css_bytes + length(CAST(title AS BLOB))), 0) AS b FROM pages WHERE status != 'deleted'`)
+      .get() as { b: number };
+    const assets = this.db.prepare(`SELECT COALESCE(SUM(size_bytes), 0) AS b FROM assets`).get() as { b: number };
+    return Number(pages.b) + Number(assets.b);
+  }
+
+  /**
+   * Turn a page into a tombstone: content blanked, images removed, sharing cleared, epoch bumped.
+   * Only id, owner, epoch, status and timestamps remain. With secure_delete on, SQLite overwrites the freed content.
+   */
+  private tombstone(page: PageRecord, reason: "page_deleted" | "page_expired", now: number): number {
+    const oldEpoch = page.revocationEpoch;
+    const newEpoch = oldEpoch + 1;
+    const assets = this.listAssetsForPage(page.id);
+
+    this.db
+      .prepare(
+        `UPDATE pages
+         SET status = 'deleted', visibility = 'private', share_token = NULL, short_code = NULL,
+             title = '', html = '', css = '', html_bytes = 0, css_bytes = 0,
+             revocation_epoch = ?, revoked_at = ?, updated_at = ?
+         WHERE id = ? AND owner_sub = ?`
+      )
+      .run(newEpoch, now, now, page.id, page.ownerSub);
+
+    this.db.prepare(`DELETE FROM assets WHERE page_id = ?`).run(page.id);
+
+    this.db
+      .prepare(
+        `INSERT INTO revocation_events (page_id, owner_sub, old_epoch, new_epoch, reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(page.id, page.ownerSub, oldEpoch, newEpoch, reason, now);
+
+    for (const a of assets) {
+      const full = path.join(this.blobsDir, a.storageRelpath);
+      if (fs.existsSync(full)) fs.unlinkSync(full);
+    }
+    const pageDir = path.join(this.blobsDir, page.id);
+    if (fs.existsSync(pageDir)) fs.rmSync(pageDir, { recursive: true, force: true });
+    return oldEpoch;
+  }
+
+  /**
+   * PA-SEC-05 sweeper. Tombstones pages expired for longer than the grace period, blanks any deleted row that
+   * still holds content (rows deleted before this fix), and prunes the write ledger outside its window.
+   */
+  sweep(now = Date.now()): {
+    expiredTombstoned: string[];
+    deletedContentPurged: number;
+    ledgerRowsPruned: number;
+  } {
+    const cutoff = now - this.config.expiredPageGraceDays * 86_400_000;
+    const expired = this.db
+      .prepare(`SELECT * FROM pages WHERE status != 'deleted' AND expires_at <= ?`)
+      .all(cutoff) as Record<string, unknown>[];
+    const expiredTombstoned: string[] = [];
+    for (const row of expired) {
+      const page = mapPageRow(row);
+      this.tombstone(page, "page_expired", now);
+      expiredTombstoned.push(page.id);
+    }
+    const purged = this.db
+      .prepare(
+        `UPDATE pages SET title = '', html = '', css = '', html_bytes = 0, css_bytes = 0
+         WHERE status = 'deleted' AND (title != '' OR html != '' OR css != '')`
+      )
+      .run();
+    const pruned = this.db
+      .prepare(`DELETE FROM write_ledger WHERE created_at <= ?`)
+      .run(now - this.config.writeBudgetWindowHours * 3_600_000);
+    // Move freed content out of the WAL as well: a truncating checkpoint leaves no old frames on disk.
+    this.db.exec(`PRAGMA wal_checkpoint(TRUNCATE)`);
+    return {
+      expiredTombstoned,
+      deletedContentPurged: Number(purged.changes),
+      ledgerRowsPruned: Number(pruned.changes)
+    };
   }
 
   countActivePagesForOwner(ownerSub: string, now = Date.now()): number {
@@ -362,6 +480,9 @@ export class PagesStore {
       );
     }
 
+    const writtenBytes = htmlBytes + cssBytes + Buffer.byteLength(input.title, "utf8");
+    this.assertWriteAllowed(input.ownerSub, writtenBytes, 0, now);
+
     const id = generateOpaqueId("pg", 18);
     const expiresAt = now + ttlDays * 86_400_000;
 
@@ -387,6 +508,7 @@ export class PagesStore {
         now,
         expiresAt
       );
+    this.recordWrite(input.ownerSub, writtenBytes, now);
 
     return this.getPageById(id)!;
   }
@@ -489,6 +611,13 @@ export class PagesStore {
       nextExpiresAt = now + input.ttlDays * 86_400_000;
     }
 
+    const contentChanged = input.html !== undefined || input.css !== undefined || input.title !== undefined;
+    const writtenBytes = contentChanged ? htmlBytes + cssBytes + Buffer.byteLength(nextTitle, "utf8") : 0;
+    if (writtenBytes > 0) {
+      const freedBytes = existing.htmlBytes + existing.cssBytes + Buffer.byteLength(existing.title, "utf8");
+      this.assertWriteAllowed(existing.ownerSub, writtenBytes, freedBytes, now);
+    }
+
     this.db
       .prepare(
         `UPDATE pages
@@ -508,6 +637,7 @@ export class PagesStore {
         existing.id,
         existing.ownerSub
       );
+    if (writtenBytes > 0) this.recordWrite(existing.ownerSub, writtenBytes, now);
 
     return this.getPageById(existing.id)!;
   }
@@ -632,41 +762,8 @@ export class PagesStore {
   deletePage(input: { pageId: string; ownerSub: string; now?: number }): { oldEpoch: number } {
     const now = input.now ?? Date.now();
     const existing = this.getPageForOwner(input.pageId, input.ownerSub);
-    const oldEpoch = existing.revocationEpoch;
-    const newEpoch = oldEpoch + 1;
-    const assets = this.listAssetsForPage(existing.id);
-
-    this.db
-      .prepare(
-        `UPDATE pages
-         SET status = 'deleted', visibility = 'private', share_token = NULL, short_code = NULL,
-             revocation_epoch = ?, revoked_at = ?, updated_at = ?
-         WHERE id = ? AND owner_sub = ?`
-      )
-      .run(newEpoch, now, now, existing.id, existing.ownerSub);
-
-    this.db
-      .prepare(`DELETE FROM assets WHERE page_id = ?`)
-      .run(existing.id);
-
-    this.db
-      .prepare(
-        `INSERT INTO revocation_events (page_id, owner_sub, old_epoch, new_epoch, reason, created_at)
-         VALUES (?, ?, ?, ?, 'page_deleted', ?)`
-      )
-      .run(existing.id, existing.ownerSub, oldEpoch, newEpoch, now);
-
-    for (const a of assets) {
-      const full = path.join(this.blobsDir, a.storageRelpath);
-      if (fs.existsSync(full)) {
-        fs.unlinkSync(full);
-      }
-    }
-    const pageDir = path.join(this.blobsDir, existing.id);
-    if (fs.existsSync(pageDir)) {
-      fs.rmSync(pageDir, { recursive: true, force: true });
-    }
-
+    // PA-SEC-05: delete removes the content, not only the visibility.
+    const oldEpoch = this.tombstone(existing, "page_deleted", now);
     return { oldEpoch };
   }
 
@@ -708,6 +805,8 @@ export class PagesStore {
       );
     }
 
+    this.assertWriteAllowed(page.ownerSub, input.data.length, replacing ? replacing.sizeBytes : 0, now);
+
     const id = generateOpaqueId("as", 16);
     const sha256 = crypto.createHash("sha256").update(input.data).digest("hex");
     const relpath = path.join(page.id, `${id}.bin`);
@@ -747,6 +846,7 @@ export class PagesStore {
     this.db
       .prepare(`UPDATE pages SET revision = revision + 1, updated_at = ? WHERE id = ?`)
       .run(now, page.id);
+    this.recordWrite(page.ownerSub, input.data.length, now);
 
     return this.getAssetById(id)!;
   }
@@ -793,6 +893,8 @@ export class PagesStore {
     totalAssetBytes: number;
     revocationEvents: number;
     sqliteFileBytes: number;
+    totalStoredBytes: number;
+    storageCapacityRatio: number;
   } {
     const now = Date.now();
     const active = this.db
@@ -817,7 +919,9 @@ export class PagesStore {
       totalAssets: Number(assets.c),
       totalAssetBytes: Number(assets.b),
       revocationEvents: Number(rev.c),
-      sqliteFileBytes: dbSize
+      sqliteFileBytes: dbSize,
+      totalStoredBytes: this.totalStoredBytes(),
+      storageCapacityRatio: Number((this.totalStoredBytes() / this.config.maxTotalStoredBytes).toFixed(4))
     };
   }
 }

@@ -5,6 +5,7 @@ import { PilotMetrics } from "./storage/metrics.js";
 import { RenderCache } from "./renderer/cache.js";
 import { createApiApp } from "./api/app.js";
 import { createRendererApp } from "./renderer/app.js";
+import { startSweeper } from "./storage/sweeper.js";
 
 const config = loadConfig();
 const store = new PagesStore(config);
@@ -21,6 +22,9 @@ const cache = new RenderCache(config.renderCacheMaxEntries);
 
 const apiApp = createApiApp({ config, store, verifier, metrics, cachePurger: cache });
 const rendererApp = createRendererApp({ config, store, verifier, metrics, cache });
+
+// PA-SEC-05: purge expired pages and leftover deleted content, at start-up and on an interval.
+startSweeper(store, config, cache);
 
 Promise.all([
   apiApp.listen({ host: config.apiHost, port: config.apiPort }),

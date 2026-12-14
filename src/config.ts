@@ -30,6 +30,14 @@ const ConfigSchema = z.object({
   maxActivePagesPerAccount: z.coerce.number().int().positive().default(20),
   defaultTtlDays: z.coerce.number().int().min(1).max(30).default(7),
   maxTtlDays: z.coerce.number().int().min(1).max(365).default(30),
+  // PA-SEC-05: bounded storage. Bytes an account may write (page content + images) per rolling window,
+  // a hard cap on everything stored, and how long an expired page stays recoverable before it is purged.
+  maxWriteBytesPerAccountPerWindow: z.coerce.number().int().positive().default(16 * 1024 * 1024),
+  writeBudgetWindowHours: z.coerce.number().int().min(1).max(720).default(24),
+  maxTotalStoredBytes: z.coerce.number().int().positive().default(1024 * 1024 * 1024),
+  storageAlertRatio: z.coerce.number().min(0.1).max(1).default(0.8),
+  expiredPageGraceDays: z.coerce.number().int().min(0).max(90).default(7),
+  sweepIntervalMinutes: z.coerce.number().int().min(1).max(1440).default(60),
 
   // Abuse rate limits (per account per 60s window)
   rateLimitWritesPerMin: z.coerce.number().int().positive().default(30),
@@ -88,6 +96,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     maxActivePagesPerAccount: env.MAX_ACTIVE_PAGES_PER_ACCOUNT,
     defaultTtlDays: env.DEFAULT_TTL_DAYS,
     maxTtlDays: env.MAX_TTL_DAYS,
+    maxWriteBytesPerAccountPerWindow: env.MAX_WRITE_BYTES_PER_ACCOUNT_PER_WINDOW,
+    writeBudgetWindowHours: env.WRITE_BUDGET_WINDOW_HOURS,
+    maxTotalStoredBytes: env.MAX_TOTAL_STORED_BYTES,
+    storageAlertRatio: env.STORAGE_ALERT_RATIO,
+    expiredPageGraceDays: env.EXPIRED_PAGE_GRACE_DAYS,
+    sweepIntervalMinutes: env.SWEEP_INTERVAL_MINUTES,
     rateLimitWritesPerMin: env.RATE_LIMIT_WRITES_PER_MIN,
     rateLimitUploadsPerMin: env.RATE_LIMIT_UPLOADS_PER_MIN,
     cachePurgeHookUrl: env.CACHE_PURGE_HOOK_URL,
