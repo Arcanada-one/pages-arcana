@@ -15,7 +15,8 @@ concurrency:
 jobs:
   verify:
     name: Typecheck, Test, Hygiene & Build
-    runs-on: [self-hosted, Linux, X64, ci-general]
+    # Public repository: verify runs on the isolated non-production runner (PA-SEC-02); only deploy uses arcana-prod.
+    runs-on: [self-hosted, Linux, X64, arcana-ci-general-host]
     steps:
       - uses: actions/checkout@v4
 
