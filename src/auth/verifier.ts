@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createLocalJWKSet,
   createRemoteJWKSet,
@@ -39,7 +40,15 @@ export interface AuthVerifierOptions {
   localJwks?: JSONWebKeySet;
   /** Optional custom fetch for introspection testing. */
   fetchFn?: typeof fetch;
+  /** Introspection call timeout (PA-SEC-07). Default 3000 ms. */
+  introspectionTimeoutMs?: number;
+  /** How long a refused opaque token is answered from memory. Default 30 s; unreachable/timeout 5 s. */
+  introspectionNegativeTtlMs?: number;
+  now?: () => number;
 }
+
+const NEGATIVE_CACHE_MAX = 10_000;
+const TRANSIENT_NEGATIVE_TTL_MS = 5_000;
 
 function parseScopes(raw: unknown): string[] {
   if (typeof raw === "string") {
@@ -73,6 +82,12 @@ export class AuthArcanaVerifier {
   private readonly introspectionClientId: string;
   private readonly introspectionClientSecret: string;
   private readonly fetchFn: typeof fetch;
+  private readonly introspectionTimeoutMs: number;
+  private readonly negativeTtlMs: number;
+  private readonly now: () => number;
+  /** sha256(token) -> refusal and its expiry; a guessed token costs one outbound call per TTL, not one per request. */
+  private readonly negativeCache = new Map<string, { error: AuthError; until: number }>();
+  introspectionCalls = 0;
 
   constructor(options: AuthVerifierOptions) {
     this.issuer = options.issuer;
@@ -81,6 +96,9 @@ export class AuthArcanaVerifier {
     this.introspectionClientId = options.introspectionClientId ?? "";
     this.introspectionClientSecret = options.introspectionClientSecret ?? "";
     this.fetchFn = options.fetchFn ?? fetch;
+    this.introspectionTimeoutMs = options.introspectionTimeoutMs ?? 3000;
+    this.negativeTtlMs = options.introspectionNegativeTtlMs ?? 30_000;
+    this.now = options.now ?? Date.now;
 
     if (options.localJwks) {
       this.keyResolver = createLocalJWKSet(options.localJwks);
@@ -183,6 +201,38 @@ export class AuthArcanaVerifier {
         "Opaque Auth Arcana token introspection is not configured (fail-closed)"
       );
     }
+    const key = createHash("sha256").update(token).digest("hex");
+    const cached = this.negativeCache.get(key);
+    if (cached) {
+      if (cached.until > this.now()) throw cached.error;
+      this.negativeCache.delete(key);
+    }
+    try {
+      return await this.introspect(token);
+    } catch (err) {
+      if (err instanceof AuthError) {
+        const transient = err.code === "AUTH_INTROSPECTION_ERROR";
+        if (this.negativeCache.size >= NEGATIVE_CACHE_MAX) {
+          const oldest = this.negativeCache.keys().next().value;
+          if (oldest !== undefined) this.negativeCache.delete(oldest);
+        }
+        this.negativeCache.set(key, {
+          error: err,
+          until: this.now() + (transient ? TRANSIENT_NEGATIVE_TTL_MS : this.negativeTtlMs)
+        });
+      }
+      throw err;
+    }
+  }
+
+  private async introspect(token: string): Promise<AuthenticatedPrincipal> {
+    if (!this.introspectionUrl) {
+      throw new AuthError(
+        401,
+        "AUTH_INTROSPECTION_UNAVAILABLE",
+        "Opaque Auth Arcana token introspection is not configured (fail-closed)"
+      );
+    }
 
     const tokenType = token.startsWith("arc_pat_") ? "pat" : "api_key";
 
@@ -198,10 +248,12 @@ export class AuthArcanaVerifier {
         ).toString("base64");
         headers.authorization = `Basic ${basic}`;
       }
+      this.introspectionCalls++;
       resp = await this.fetchFn(this.introspectionUrl, {
         method: "POST",
         headers,
-        body: new URLSearchParams({ token }).toString()
+        body: new URLSearchParams({ token }).toString(),
+        signal: AbortSignal.timeout(this.introspectionTimeoutMs)
       });
     } catch {
       throw new AuthError(401, "AUTH_INTROSPECTION_ERROR", "Auth Arcana introspection unreachable (fail-closed)");

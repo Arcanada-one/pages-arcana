@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import type { AppConfig } from "../config.js";
+import { quietNotFound } from "../logging.js";
 import { AuthArcanaVerifier } from "../auth/verifier.js";
 import { EntitlementResolver } from "../auth/entitlement.js";
 import { AuthError } from "../auth/types.js";
@@ -25,6 +26,8 @@ export interface RendererAppDependencies {
   metrics: PilotMetrics;
   cache: RenderCache;
   analytics?: AnalyticsTracker;
+  /** Fastify logger options (server.ts passes the redacting pino setup); tests default to no logger. */
+  logger?: FastifyServerOptions["logger"];
 }
 
 function buildAssetResolver(
@@ -116,7 +119,8 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
   const rendererOrigin = new URL(config.rendererOrigin).origin;
   const declineUrl = `${config.apiOrigin.replace(/\/+$/, "")}/decline`;
 
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: deps.logger ?? false });
+  quietNotFound(app);
 
   // Strip incoming Cookie header on every request so identity/admin cookies can never influence rendering.
   app.addHook("onRequest", async (request) => {

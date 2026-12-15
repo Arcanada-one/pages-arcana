@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import { z } from "zod";
 import type { AppConfig } from "../config.js";
 import { AuthArcanaVerifier } from "../auth/verifier.js";
@@ -15,7 +15,10 @@ import {
   sanitizeAssetFilename,
   validateRasterBuffer
 } from "../storage/raster.js";
-import { SlidingWindowRateLimiter } from "../storage/rate-limiter.js";
+import { RateLimitError, SlidingWindowRateLimiter } from "../storage/rate-limiter.js";
+import { assertRenderableContent, ContentValidationError } from "../sanitizer/content-guard.js";
+import { PurgeQueue, type PurgeOutcome } from "./purge-queue.js";
+import { clientAddress, quietNotFound } from "../logging.js";
 import { PilotMetrics } from "../storage/metrics.js";
 import { escapeHtml } from "../sanitizer/components.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
@@ -38,6 +41,8 @@ export interface ApiAppDependencies {
   metrics: PilotMetrics;
   cachePurger?: CachePurgeNotifier;
   now?: () => number;
+  /** Fastify logger options (server.ts passes the redacting pino setup); tests default to no logger. */
+  logger?: FastifyServerOptions["logger"];
 }
 
 export const CURATED_COMPONENT_CATALOG = [
@@ -173,8 +178,100 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
   const rateLimiter = new SlidingWindowRateLimiter(60_000);
 
   const app = Fastify({
-    logger: false,
+    logger: deps.logger ?? false,
     bodyLimit: 4 * 1024 * 1024 // 4 MiB transport ceiling so base64 2 MiB images parse cleanly before quota check
+  });
+
+  // PA-SEC-12: security-relevant actions as structured log lines (event "pages_security").
+  function securityEvent(request: FastifyRequest, action: string, fields: Record<string, unknown> = {}): void {
+    request.log.info({ event: "pages_security", action, ip: clientAddress(request), ...fields }, action);
+  }
+
+  quietNotFound(app);
+
+  // PA-SEC-07: /api routes are limited per client address and authenticated in onRequest, before the body is read.
+  const principals = new WeakMap<FastifyRequest, AuthenticatedPrincipal>();
+  const PUBLIC_API_PATHS = new Set(["/api/v1/components"]);
+  app.addHook("onRequest", async (request, reply) => {
+    // Decide by the matched route, not the raw URL text, so an encoded path cannot skip the hook.
+    let pathname = request.routeOptions.url;
+    if (!pathname) {
+      const raw = request.url.split("?", 1)[0] ?? request.url;
+      try {
+        pathname = decodeURIComponent(raw);
+      } catch {
+        pathname = raw;
+      }
+    }
+    if (!pathname.toLowerCase().startsWith("/api/")) return;
+    const ip = clientAddress(request);
+    const perIp = rateLimiter.consume(`ip:${ip}`, config.rateLimitPerIpPerMin);
+    if (!perIp.allowed) {
+      metrics.inc("rate_limit_denied");
+      securityEvent(request, "rate_limited", { scope: "ip" });
+      return sendRateLimited(reply, "RATE_LIMIT_EXCEEDED", "Too many requests from this address", perIp.retryAfterSeconds);
+    }
+    if (PUBLIC_API_PATHS.has(pathname)) return;
+    // Too many failed authentications from this address: refuse tokens that need a remote introspection call.
+    // Signed tokens are still checked locally, so a shared egress address cannot lock out every caller behind it.
+    const opaque = /^Bearer\s+arc_(pat|api)_/i.test(request.headers.authorization ?? "");
+    if (opaque && rateLimiter.peek(`authfail:${ip}`) >= config.rateLimitAuthFailuresPerIpPerMin) {
+      metrics.inc("rate_limit_denied");
+      return sendRateLimited(reply, "AUTH_RATE_LIMITED", "Too many failed authentications from this address", 60);
+    }
+    try {
+      principals.set(request, await verifier.verifyAuthorizationHeader(request.headers.authorization));
+    } catch (err) {
+      if (err instanceof AuthError) {
+        rateLimiter.consume(`authfail:${ip}`, Number.MAX_SAFE_INTEGER);
+        metrics.inc(err.statusCode === 401 ? "auth_denied_401" : "auth_denied_403");
+        securityEvent(request, "auth_denied", { code: err.code });
+        return reply.code(err.statusCode).send({ error: err.code, message: err.message });
+      }
+      throw err;
+    }
+  });
+
+  function sendRateLimited(reply: FastifyReply, code: string, message: string, retryAfterSeconds: number) {
+    reply.header("Retry-After", String(retryAfterSeconds));
+    return reply.code(429).send({ error: code, message, retryAfterSeconds });
+  }
+
+  /** Per-subject limit for state-changing routes; throws RateLimitError (answered 429 by the error handler). */
+  function enforceSubjectLimit(kind: "write" | "upload", sub: string): void {
+    const limit = kind === "upload" ? config.rateLimitUploadsPerMin : config.rateLimitWritesPerMin;
+    const rl = rateLimiter.consume(`${kind}:${sub}`, limit);
+    if (!rl.allowed) {
+      metrics.inc("rate_limit_denied");
+      throw new RateLimitError(
+        "RATE_LIMIT_EXCEEDED",
+        kind === "upload" ? "Asset upload rate limit exceeded" : "Write rate limit exceeded",
+        rl.retryAfterSeconds
+      );
+    }
+  }
+
+  const isCloudflarePurge = /\/zones\/[^/]+\/purge_cache\/?$/i.test(config.cachePurgeHookUrl);
+  const purgeQueue = new PurgeQueue({
+    minIntervalMs: config.purgeMinIntervalMs,
+    onDropped: (n) => metrics.inc("cache_purge_dropped", n),
+    send: async (urls) => {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (config.cachePurgeHookAuthToken) headers.authorization = `Bearer ${config.cachePurgeHookAuthToken}`;
+      try {
+        const resp = await fetch(config.cachePurgeHookUrl, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ files: urls }),
+          signal: AbortSignal.timeout(5000)
+        });
+        metrics.inc(resp.ok ? "cache_purge_hook_ok" : "cache_purge_hook_errors");
+        return resp.ok;
+      } catch {
+        metrics.inc("cache_purge_hook_errors");
+        return false;
+      }
+    }
   });
 
   // Security headers hook: applies to every response from the Control API origin.
@@ -226,7 +323,16 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     }
     if (err instanceof StoreError) {
       if (err.code.startsWith("QUOTA_")) metrics.inc("quota_rejected");
+      if (err.statusCode === 403) securityEvent(_request, "cross_account_denied", { code: err.code });
       return reply.code(err.statusCode).send({ error: err.code, message: err.message });
+    }
+    if (err instanceof RateLimitError) {
+      securityEvent(_request, "rate_limited", { scope: "subject", code: err.code });
+      return sendRateLimited(reply, err.code, err.message, err.retryAfterSeconds);
+    }
+    if (err instanceof ContentValidationError) {
+      metrics.inc("validation_rejected");
+      return reply.code(400).send({ error: err.code, message: err.message });
     }
     if (err instanceof RasterValidationError) {
       metrics.inc("asset_validation_rejected");
@@ -240,11 +346,22 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
         issues: err.issues.map((i) => ({ path: i.path.join("."), message: i.message }))
       });
     }
+    // PA-SEC-12: framework client errors keep their status (malformed JSON 400, oversized body 413, ...).
+    const status = (err as { statusCode?: unknown }).statusCode;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      metrics.inc("client_error");
+      const code = (err as { code?: unknown }).code;
+      return reply.code(status).send({
+        error: typeof code === "string" ? code : "BAD_REQUEST",
+        message: (err as Error).message
+      });
+    }
+    _request.log.error({ err }, "unhandled error");
     return reply.code(500).send({ error: "INTERNAL_ERROR", message: "Unexpected internal error" });
   });
 
   async function authenticate(request: FastifyRequest): Promise<AuthenticatedPrincipal> {
-    return verifier.verifyAuthorizationHeader(request.headers.authorization);
+    return principals.get(request) ?? verifier.verifyAuthorizationHeader(request.headers.authorization);
   }
 
   function collectUnlistedUrls(page: PageRecord | null | undefined, assets: AssetRecord[]): string[] {
@@ -266,44 +383,38 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     return urls;
   }
 
-  async function notifyPurge(pageId: string, oldEpoch: number, purgeUrls: string[] = []): Promise<void> {
+  /** Drops the in-memory render and asks the edge to forget the old URLs; returns what happened at the edge. */
+  async function notifyPurge(pageId: string, oldEpoch: number, purgeUrls: string[] = []): Promise<PurgeOutcome | "none"> {
     metrics.inc("cache_purges");
     if (cachePurger) {
       await cachePurger.purgePage(pageId, oldEpoch);
     }
-    if (config.cachePurgeHookUrl) {
-      try {
-        const headers: Record<string, string> = { "content-type": "application/json" };
-        if (config.cachePurgeHookAuthToken) {
-          headers.authorization = `Bearer ${config.cachePurgeHookAuthToken}`;
-        }
-        const isCloudflarePurge = /\/zones\/[^/]+\/purge_cache\/?$/i.test(config.cachePurgeHookUrl);
-        if (isCloudflarePurge && purgeUrls.length === 0) {
-          return;
-        }
-        const body = isCloudflarePurge
-          ? JSON.stringify({ files: purgeUrls })
-          : JSON.stringify({
-              pageId,
-              oldEpoch,
-              tag: `page:${pageId}:epoch:${oldEpoch}`,
-              urls: purgeUrls,
-              timestamp: new Date().toISOString()
-            });
-        const resp = await fetch(config.cachePurgeHookUrl, {
-          method: "POST",
-          headers,
-          body,
-          signal: AbortSignal.timeout(5000)
-        });
-        if (resp.ok) {
-          metrics.inc("cache_purge_hook_ok");
-        } else {
-          metrics.inc("cache_purge_hook_errors");
-        }
-      } catch {
-        metrics.inc("cache_purge_hook_errors");
-      }
+    if (!config.cachePurgeHookUrl) return "none";
+    if (isCloudflarePurge) {
+      if (purgeUrls.length === 0) return "none";
+      return purgeQueue.enqueue(purgeUrls, config.purgeWaitMs);
+    }
+    // Generic (non-Cloudflare) hook: one call per event, same contract as before.
+    try {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (config.cachePurgeHookAuthToken) headers.authorization = `Bearer ${config.cachePurgeHookAuthToken}`;
+      const resp = await fetch(config.cachePurgeHookUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          pageId,
+          oldEpoch,
+          tag: `page:${pageId}:epoch:${oldEpoch}`,
+          urls: purgeUrls,
+          timestamp: new Date().toISOString()
+        }),
+        signal: AbortSignal.timeout(5000)
+      });
+      metrics.inc(resp.ok ? "cache_purge_hook_ok" : "cache_purge_hook_errors");
+      return resp.ok ? "purged" : "failed";
+    } catch {
+      metrics.inc("cache_purge_hook_errors");
+      return "failed";
     }
   }
 
@@ -529,16 +640,7 @@ ${alternateBlock}
     const principal = await authenticate(request);
     entitlementResolver.requireUploadAdmission(principal);
 
-    const rl = rateLimiter.consume(`write:${principal.sub}`, config.rateLimitWritesPerMin);
-    if (!rl.allowed) {
-      metrics.inc("rate_limit_denied");
-      reply.header("Retry-After", String(rl.retryAfterSeconds));
-      return reply.code(429).send({
-        error: "RATE_LIMIT_EXCEEDED",
-        message: "Write rate limit exceeded",
-        retryAfterSeconds: rl.retryAfterSeconds
-      });
-    }
+    enforceSubjectLimit("write", principal.sub);
 
     const body = CreatePageBodySchema.parse(request.body);
     if (body.password !== undefined) {
@@ -560,6 +662,7 @@ ${alternateBlock}
       });
     }
 
+    assertRenderableContent({ html: body.html, css: body.css });
     const page = store.createPage({
       ownerSub: principal.sub,
       title: body.title,
@@ -569,6 +672,7 @@ ${alternateBlock}
       ttlDays: body.ttlDays
     });
     metrics.inc("pages_created");
+    securityEvent(request, "page_created", { sub: principal.sub, pageId: page.id });
 
     return reply.code(201).send(serializePage(page, [], config));
   });
@@ -596,18 +700,10 @@ ${alternateBlock}
     const principal = await authenticate(request);
     entitlementResolver.requireUploadAdmission(principal);
 
-    const rl = rateLimiter.consume(`write:${principal.sub}`, config.rateLimitWritesPerMin);
-    if (!rl.allowed) {
-      metrics.inc("rate_limit_denied");
-      reply.header("Retry-After", String(rl.retryAfterSeconds));
-      return reply.code(429).send({
-        error: "RATE_LIMIT_EXCEEDED",
-        message: "Write rate limit exceeded",
-        retryAfterSeconds: rl.retryAfterSeconds
-      });
-    }
+    enforceSubjectLimit("write", principal.sub);
 
     const body = UpdatePageBodySchema.parse(request.body);
+    assertRenderableContent({ html: body.html, css: body.css });
     const updated = store.updatePage({
       pageId: request.params.pageId,
       ownerSub: principal.sub,
@@ -623,6 +719,7 @@ ${alternateBlock}
   app.delete<{ Params: { pageId: string } }>("/api/v1/pages/:pageId", async (request) => {
     const principal = await authenticate(request);
     entitlementResolver.requireScope(principal, "pages:write");
+    enforceSubjectLimit("write", principal.sub);
     const existing = store.getPageForOwner(request.params.pageId, principal.sub);
     const purgeUrls = collectUnlistedUrls(existing, store.listAssetsForPage(existing.id));
     const { oldEpoch } = store.deletePage({
@@ -630,6 +727,7 @@ ${alternateBlock}
       ownerSub: principal.sub
     });
     metrics.inc("pages_deleted");
+    securityEvent(request, "page_deleted", { sub: principal.sub, pageId: request.params.pageId });
     await notifyPurge(request.params.pageId, oldEpoch, purgeUrls);
     return { deleted: true, pageId: request.params.pageId, invalidatedEpoch: oldEpoch };
   });
@@ -638,6 +736,7 @@ ${alternateBlock}
   app.post<{ Params: { pageId: string } }>("/api/v1/pages/:pageId/share", async (request, reply) => {
     const principal = await authenticate(request);
     entitlementResolver.requireScope(principal, "pages:share");
+    enforceSubjectLimit("write", principal.sub);
 
     const body = SharePageBodySchema.parse(request.body);
     if (body.password !== undefined) {
@@ -668,6 +767,12 @@ ${alternateBlock}
       await notifyPurge(page.id, revokedEpochFrom, prevUrls);
     }
     metrics.inc(body.visibility === "unlisted" ? "pages_shared_unlisted" : "pages_set_private");
+    securityEvent(request, "page_sharing_changed", {
+      sub: principal.sub,
+      pageId: page.id,
+      visibility: body.visibility,
+      rotated: Boolean(body.rotateToken)
+    });
     return serializePage(page, store.listAssetsForPage(page.id), config);
   });
 
@@ -675,6 +780,7 @@ ${alternateBlock}
   app.post<{ Params: { pageId: string } }>("/api/v1/pages/:pageId/revoke", async (request) => {
     const principal = await authenticate(request);
     entitlementResolver.requireScope(principal, "pages:share");
+    enforceSubjectLimit("write", principal.sub);
 
     const beforeRevoke = store.getPageForOwner(request.params.pageId, principal.sub);
     const prevUrls = collectUnlistedUrls(beforeRevoke, store.listAssetsForPage(beforeRevoke.id));
@@ -684,7 +790,8 @@ ${alternateBlock}
       ownerSub: principal.sub
     });
     metrics.inc("pages_revoked");
-    await notifyPurge(page.id, event.oldEpoch, prevUrls);
+    securityEvent(request, "page_revoked", { sub: principal.sub, pageId: page.id });
+    const edge = await notifyPurge(page.id, event.oldEpoch, prevUrls);
 
     return {
       revoked: true,
@@ -693,7 +800,9 @@ ${alternateBlock}
       oldEpoch: event.oldEpoch,
       newEpoch: event.newEpoch,
       revokedAt: new Date(event.createdAt).toISOString(),
-      cachePurged: true
+      // true only when the edge confirmed (or no edge purge is configured); see edgePurge for the outcome
+      cachePurged: edge === "purged" || edge === "none",
+      edgePurge: edge
     };
   });
 
@@ -702,16 +811,7 @@ ${alternateBlock}
     const principal = await authenticate(request);
     entitlementResolver.requireUploadAdmission(principal);
 
-    const rl = rateLimiter.consume(`upload:${principal.sub}`, config.rateLimitUploadsPerMin);
-    if (!rl.allowed) {
-      metrics.inc("rate_limit_denied");
-      reply.header("Retry-After", String(rl.retryAfterSeconds));
-      return reply.code(429).send({
-        error: "RATE_LIMIT_EXCEEDED",
-        message: "Asset upload rate limit exceeded",
-        retryAfterSeconds: rl.retryAfterSeconds
-      });
-    }
+    enforceSubjectLimit("upload", principal.sub);
 
     const body = UploadAssetJsonSchema.parse(request.body);
     const filename = sanitizeAssetFilename(body.filename);
@@ -771,6 +871,7 @@ ${alternateBlock}
     async (request) => {
       const principal = await authenticate(request);
       entitlementResolver.requireScope(principal, "pages:write");
+      enforceSubjectLimit("write", principal.sub);
       const page = store.getPageForOwner(request.params.pageId, principal.sub);
       const prevUrls = collectUnlistedUrls(page, store.listAssetsForPage(page.id));
       store.deleteAsset({

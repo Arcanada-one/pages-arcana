@@ -6,6 +6,7 @@ import { RenderCache } from "./renderer/cache.js";
 import { createApiApp } from "./api/app.js";
 import { createRendererApp } from "./renderer/app.js";
 import { startSweeper } from "./storage/sweeper.js";
+import { loggerOptions } from "./logging.js";
 
 const config = loadConfig();
 const store = new PagesStore(config);
@@ -20,8 +21,10 @@ const verifier = new AuthArcanaVerifier({
 const metrics = new PilotMetrics();
 const cache = new RenderCache(config.renderCacheMaxEntries);
 
-const apiApp = createApiApp({ config, store, verifier, metrics, cachePurger: cache });
-const rendererApp = createRendererApp({ config, store, verifier, metrics, cache });
+// PA-SEC-12: structured logs on both origins; credentials and capability URLs are redacted (src/logging.ts).
+const logger = loggerOptions(config.logLevel);
+const apiApp = createApiApp({ config, store, verifier, metrics, cachePurger: cache, logger });
+const rendererApp = createRendererApp({ config, store, verifier, metrics, cache, logger });
 
 // PA-SEC-05: purge expired pages and leftover deleted content, at start-up and on an interval.
 startSweeper(store, config, cache);

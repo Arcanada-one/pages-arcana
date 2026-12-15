@@ -42,6 +42,14 @@ const ConfigSchema = z.object({
   // Abuse rate limits (per account per 60s window)
   rateLimitWritesPerMin: z.coerce.number().int().positive().default(30),
   rateLimitUploadsPerMin: z.coerce.number().int().positive().default(30),
+  // PA-SEC-07: per client address (all /api routes) and failed authentications per client address
+  rateLimitPerIpPerMin: z.coerce.number().int().positive().default(600),
+  rateLimitAuthFailuresPerIpPerMin: z.coerce.number().int().positive().default(60),
+  // PA-SEC-07: edge purge pacing (Cloudflare: 100 URLs per call; 1,200 API calls per 5 min per token)
+  purgeMinIntervalMs: z.coerce.number().int().min(0).default(2000),
+  purgeWaitMs: z.coerce.number().int().min(0).default(6000),
+  // PA-SEC-12: structured logs
+  logLevel: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 
   // Optional edge/CDN cache purge webhook on revocation
   cachePurgeHookUrl: z.string().optional().default(""),
@@ -104,6 +112,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sweepIntervalMinutes: env.SWEEP_INTERVAL_MINUTES,
     rateLimitWritesPerMin: env.RATE_LIMIT_WRITES_PER_MIN,
     rateLimitUploadsPerMin: env.RATE_LIMIT_UPLOADS_PER_MIN,
+    rateLimitPerIpPerMin: env.RATE_LIMIT_PER_IP_PER_MIN,
+    rateLimitAuthFailuresPerIpPerMin: env.RATE_LIMIT_AUTH_FAILURES_PER_IP_PER_MIN,
+    purgeMinIntervalMs: env.PURGE_MIN_INTERVAL_MS,
+    purgeWaitMs: env.PURGE_WAIT_MS,
+    logLevel: env.LOG_LEVEL,
     cachePurgeHookUrl: env.CACHE_PURGE_HOOK_URL,
     cachePurgeHookAuthToken: env.CACHE_PURGE_HOOK_AUTH_TOKEN,
     renderCacheMaxEntries: env.RENDER_CACHE_MAX_ENTRIES,
