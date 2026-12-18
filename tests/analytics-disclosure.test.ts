@@ -432,9 +432,10 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(view1.body).not.toContain("<script");
     expect(view1.body).not.toContain("top-secret-mp-key-never-leak");
     expect(view1.body).toContain('<meta name="robots" content="noindex, nofollow">');
-    expect(view1.body).toContain("No privacy / confidentiality");
-    expect(view1.body).toContain("Без приватности и конфиденциальности");
-    expect(view1.body).toContain('href="https://arcanada.page/decline"');
+    expect(view1.body).not.toContain("No privacy / confidentiality");
+    expect(view1.body).not.toContain("Без приватности и конфиденциальности");
+    expect(view1.body).not.toContain('href="https://arcanada.page/decline"');
+    expect(view1.body).not.toContain("Rendered by Pages Arcana");
 
     // Renderer robots.txt & /decline
     const renRobots = await renderer.inject({ method: "GET", url: "/robots.txt" });

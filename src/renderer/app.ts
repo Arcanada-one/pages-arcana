@@ -68,15 +68,12 @@ function buildAssetResolver(
 function compileIsolatedDocument(
   page: PageRecord,
   assets: AssetRecord[],
-  mode: "unlisted" | "private",
-  declineUrl: string
+  mode: "unlisted" | "private"
 ): string {
   const resolver = buildAssetResolver(page, assets, mode);
   const safeHtml = sanitizeHtml(page.html, resolver);
   const safeCss = sanitizeCss(page.css, { scope: ".pa-user" });
   const safeTitle = escapeHtml(page.title);
-  const safeDeclineUrl = escapeHtml(declineUrl);
-  const expiresIso = new Date(page.expiresAt).toISOString().slice(0, 10);
 
   return `<!doctype html>
 <html lang="en">
@@ -95,19 +92,6 @@ ${CURATED_COMPONENT_STYLES}
   <div class="pa-user-frame"><div class="pa-user"><div class="pa-root">
 ${safeHtml.html}
   </div></div></div>
-  <div class="pa-shell-foot">
-    <footer class="pa-footer">
-      <div class="pa-notice" role="note" aria-label="No-Privacy and Analytics Notice">
-        <p><strong>No privacy / confidentiality (EN):</strong> Using Pages Arcana implies complete absence of privacy. Visits are tracked (including via Google Analytics / Google services, which may share data with third parties) and hosted content may be processed by the platform &mdash; including unlisted link-shared pages and pages shared with Arcanada ecosystem contacts. Demonstration platform only; if this does not suit you, do not use the service and delete your materials.</p>
-        <p lang="ru"><strong>Без приватности и конфиденциальности (RU):</strong> Использование Pages Arcana означает полное отсутствие приватности. Посещения учитываются (включая Google Analytics / сервисы Google, которые могут передавать данные третьим лицам), а контент может обрабатываться платформой &mdash; включая страницы по ссылке и для контактов экосистемы Arcanada. Только демонстрационная платформа; при несогласии не используйте сервис и удалите материалы.</p>
-        <a class="pa-decline-link" href="${safeDeclineUrl}" rel="noopener noreferrer">Decline and leave / Отказаться и уйти</a>
-      </div>
-      <div class="pa-footer-meta">
-        <span>Rendered by Pages Arcana (isolated, zero user JavaScript)</span>
-        <span>Visibility: ${mode} &middot; Rev ${page.revision} &middot; Expires ${expiresIso}</span>
-      </div>
-    </footer>
-  </div>
 </body>
 </html>`;
 }
@@ -117,7 +101,6 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
   const analytics: AnalyticsTracker = deps.analytics ?? new Ga4MeasurementProtocolTracker(config, metrics);
   const entitlementResolver = new EntitlementResolver(config);
   const rendererOrigin = new URL(config.rendererOrigin).origin;
-  const declineUrl = `${config.apiOrigin.replace(/\/+$/, "")}/decline`;
 
   const app = Fastify({ logger: deps.logger ?? false });
   quietNotFound(app);
@@ -224,7 +207,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     } else {
       metrics.inc("render_cache_misses");
       const assets = store.listAssetsForPage(page.id);
-      const html = compileIsolatedDocument(page, assets, "unlisted", declineUrl);
+      const html = compileIsolatedDocument(page, assets, "unlisted");
       const etag = `"${crypto.createHash("sha256").update(html).digest("hex").slice(0, 24)}"`;
       cached = {
         pageId: page.id,
@@ -350,7 +333,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     const assets = store.listAssetsForPage(page.id);
-    const html = compileIsolatedDocument(page, assets, "private", declineUrl);
+    const html = compileIsolatedDocument(page, assets, "private");
     metrics.observeRenderLatency(performance.now() - start);
     const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
     void analytics.trackPageView({

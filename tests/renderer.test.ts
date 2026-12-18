@@ -223,13 +223,13 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
     expect(res.statusCode).toBe(200);
     const userStart = res.body.indexOf('<div class="pa-user">');
-    const footerStart = res.body.indexOf('<footer class="pa-footer">');
     expect(userStart).toBeGreaterThan(0);
-    expect(footerStart).toBeGreaterThan(userStart);
-    const shellFootStart = res.body.indexOf('<div class="pa-shell-foot">');
-    expect(shellFootStart).toBeGreaterThan(userStart);
-    expect(footerStart).toBeGreaterThan(shellFootStart);
-    const userBlock = res.body.slice(userStart, shellFootStart);
+    // Content pages omit the platform shell footer / privacy notice chrome
+    expect(res.body).not.toContain('<div class="pa-shell-foot">');
+    expect(res.body).not.toContain('<footer class="pa-footer">');
+    expect(res.body).not.toContain("Rendered by Pages Arcana");
+    const bodyClose = res.body.indexOf("</body>");
+    const userBlock = res.body.slice(userStart, bodyClose);
     expect(userBlock.trimEnd().endsWith("</div>")).toBe(true);
     // the user container is the only child of a platform frame, so it has no siblings to reach
     const doc = parse(res.body);
@@ -246,7 +246,6 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     // the frame contains and clips what the author places, whatever the author sets on the container
     expect(res.body).toMatch(/\.pa-user-frame\s*\{[^}]*contain:\s*layout paint style !important/);
     expect(res.body).toMatch(/\.pa-user-frame\s*\{[^}]*overflow:\s*hidden !important/);
-    expect(res.body).toMatch(/\.pa-footer\s*\{[^}]*z-index:\s*1 !important/);
     expect(userBlock).not.toContain("pa-notice");
     expect(res.body).toContain(".pa-user .pa-footer{display:none}");
     expect(res.body).toContain(".pa-user{color:red}");
@@ -285,8 +284,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     const body = doc.childNodes.find((n: any) => n.tagName === "html").childNodes.find((n: any) => n.tagName === "body");
     const bodyElements = body.childNodes.filter((c: any) => c.tagName);
     expect(bodyElements.map((e: any) => e.attrs.find((a: any) => a.name === "class")?.value)).toEqual([
-      "pa-user-frame",
-      "pa-shell-foot"
+      "pa-user-frame"
     ]);
     const user = bodyElements[0].childNodes.find((c: any) => c.tagName);
     const inner = user.childNodes.filter((c: any) => c.tagName);
