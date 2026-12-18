@@ -284,9 +284,14 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     const body = doc.childNodes.find((n: any) => n.tagName === "html").childNodes.find((n: any) => n.tagName === "body");
     const bodyElements = body.childNodes.filter((c: any) => c.tagName);
     expect(bodyElements.map((e: any) => e.attrs.find((a: any) => a.name === "class")?.value)).toEqual([
+      "pa-theme-input",
+      "pa-theme-input",
+      "pa-theme-input",
+      "pa-theme-bar",
       "pa-user-frame"
     ]);
-    const user = bodyElements[0].childNodes.find((c: any) => c.tagName);
+    const frame = bodyElements[bodyElements.length - 1];
+    const user = frame.childNodes.find((c: any) => c.tagName);
     const inner = user.childNodes.filter((c: any) => c.tagName);
     expect(inner).toHaveLength(1);
     expect(inner[0].attrs).toContainEqual({ name: "class", value: "pa-root" });

@@ -12,7 +12,7 @@ import {
   type PageRecord
 } from "../storage/sqlite-store.js";
 import { PilotMetrics } from "../storage/metrics.js";
-import { CURATED_COMPONENT_STYLES, escapeHtml } from "../sanitizer/components.js";
+import { CURATED_COMPONENT_STYLES, THEME_SWITCHER_STYLES, escapeHtml } from "../sanitizer/components.js";
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
 import { sanitizeHtml } from "../sanitizer/html-sanitizer.js";
 import { RenderCache } from "./cache.js";
@@ -87,8 +87,21 @@ function compileIsolatedDocument(
 ${CURATED_COMPONENT_STYLES}
   </style>
   ${safeCss.css ? `<style>\n${safeCss.css}\n  </style>` : ""}
+  <style>
+${THEME_SWITCHER_STYLES}
+  </style>
 </head>
 <body>
+  <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-auto" checked>
+  <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-light">
+  <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-dark">
+  <nav class="pa-theme-bar" aria-label="Color theme">
+    <div class="pa-theme-switch" role="radiogroup" aria-label="Color theme">
+      <label class="pa-theme-opt pa-theme-opt-auto" for="pa-theme-auto" title="Page default theme">Auto</label>
+      <label class="pa-theme-opt pa-theme-opt-light" for="pa-theme-light" title="Light theme">Light</label>
+      <label class="pa-theme-opt pa-theme-opt-dark" for="pa-theme-dark" title="Dark theme">Dark</label>
+    </div>
+  </nav>
   <div class="pa-user-frame"><div class="pa-user"><div class="pa-root">
 ${safeHtml.html}
   </div></div></div>

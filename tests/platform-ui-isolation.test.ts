@@ -25,7 +25,11 @@ describe("PA-SEC-03 platform UI is outside the author's reach", () => {
       "h1,h2",
       ":is(.pa-footer,.pa-decline-link)",
       "body .pa-footer",
-      "html > body footer"
+      "html > body footer",
+      ".pa-theme-bar",
+      ".pa-theme-switch .pa-theme-opt",
+      "#pa-theme-dark",
+      "input[name=pa-theme]"
     ];
     for (const sel of selectors) {
       const out = sanitizeCss(`${sel}{display:none}`, { scope: SCOPE }).css;
@@ -58,7 +62,10 @@ describe("PA-SEC-03 platform UI is outside the author's reach", () => {
       "body/**/~ footer",
       "body\n+ footer",
       "~ footer",
-      "+ footer"
+      "+ footer",
+      "body ~ .pa-theme-bar",
+      ":root ~ .pa-theme-bar",
+      "~ .pa-theme-input"
     ];
     for (const sel of selectors) {
       const out = sanitizeCss(`${sel}{display:none}p{color:red}`, { scope: SCOPE });
@@ -86,5 +93,15 @@ describe("PA-SEC-03 platform UI is outside the author's reach", () => {
     expect(out).toContain('id="intro"');
     expect(html).not.toMatch(/"value":"pa-/i);
     expect(out).not.toMatch(/class="[^"]*\bpa-/i);
+  });
+
+  it("drops author attempts to spoof theme switcher inputs, labels, classes, or ids", () => {
+    const out = sanitizeHtml(
+      '<input type="radio" name="pa-theme" id="pa-theme-dark" checked><label class="pa-theme-opt" for="pa-theme-dark">Fake</label><nav class="pa-theme-bar" id="pa-theme-bar"><div class="pa-theme-switch">Spoof</div></nav>',
+      noAssets
+    ).html;
+    expect(out).not.toContain("<input");
+    expect(out).not.toContain("<label");
+    expect(out).not.toContain("pa-theme");
   });
 });

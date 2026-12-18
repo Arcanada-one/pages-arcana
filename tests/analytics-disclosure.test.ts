@@ -436,6 +436,9 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(view1.body).not.toContain("Без приватности и конфиденциальности");
     expect(view1.body).not.toContain('href="https://arcanada.page/decline"');
     expect(view1.body).not.toContain("Rendered by Pages Arcana");
+    expect(view1.body).toContain('id="pa-theme-light"');
+    expect(view1.body).toContain('id="pa-theme-dark"');
+    expect(view1.body).toContain('class="pa-theme-bar"');
 
     // Renderer robots.txt & /decline
     const renRobots = await renderer.inject({ method: "GET", url: "/robots.txt" });
