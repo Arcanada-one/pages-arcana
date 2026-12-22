@@ -27,6 +27,7 @@ export interface PageRecord {
   createdAt: number;
   updatedAt: number;
   permanent: boolean;
+  viewCount: number;
   expiresAt: number | null;
   revokedAt: number | null;
 }
@@ -175,6 +176,7 @@ function mapPageRow(row: Record<string, unknown>): PageRecord {
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
     permanent: Boolean(Number(row.permanent ?? 0)),
+    viewCount: Number(row.view_count ?? 0),
     expiresAt: Boolean(Number(row.permanent ?? 0)) ? null : Number(row.expires_at),
     revokedAt: row.revoked_at === null ? null : Number(row.revoked_at)
   };
@@ -231,6 +233,7 @@ export class PagesStore {
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
         permanent INTEGER NOT NULL DEFAULT 0,
+        view_count INTEGER NOT NULL DEFAULT 0,
         expires_at INTEGER NOT NULL,
         revoked_at INTEGER
       );
@@ -308,6 +311,10 @@ export class PagesStore {
     if (!hasPermanent) {
       this.db.exec(`ALTER TABLE pages ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0`);
     }
+    const hasViewCount = columns.some((c) => c.name === "view_count");
+    if (!hasViewCount) {
+      this.db.exec(`ALTER TABLE pages ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0`);
+    }
     // PA-19: backfill existing non-deleted pages owned by Arcanada internal accounts to permanent retention
     if (this.config.permanentRetentionSubjects.length > 0) {
       const stmt = this.db.prepare(
@@ -317,6 +324,10 @@ export class PagesStore {
         stmt.run(sub);
       }
     }
+  }
+
+  incrementViewCount(pageId: string): void {
+    this.db.prepare(`UPDATE pages SET view_count = view_count + 1 WHERE id = ?`).run(pageId);
   }
 
   getAccountSettings(ownerSub: string): AccountSettingsRecord | null {

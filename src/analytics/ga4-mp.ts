@@ -7,6 +7,28 @@ export interface PageViewPayload {
   pageTitle: string;
   visibility: "unlisted" | "private";
   clientHint?: string;
+  userAgent?: string;
+  pageReferrer?: string;
+  visitorCountry?: string;
+}
+
+const BOT_UA_PATTERN =
+  /(telegrambot|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|facebookexternalhit|facebot|googlebot|bingbot|yandexbot|baiduspider|duckduckbot|applebot|semrushbot|ahrefsbot|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|oai-searchbot|perplexitybot|content-brain|headlesschrome|playwright|puppeteer|lighthouse|uptime|pingdom|statuscake|curl\/|wget\/|python-urllib|python-requests|go-http-client|httpie|\bbot\b|\bcrawler\b|\bspider\b)/i;
+
+export function isBotUserAgent(userAgent?: string): boolean {
+  if (!userAgent) return false;
+  return BOT_UA_PATTERN.test(userAgent);
+}
+
+function sanitizeReferrer(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return undefined;
+    return `${u.origin}${u.pathname}`.slice(0, 256);
+  } catch {
+    return undefined;
+  }
 }
 
 export interface AnalyticsTracker {
@@ -62,7 +84,7 @@ export class Ga4MeasurementProtocolTracker implements AnalyticsTracker {
   }
 
   async trackPageView(payload: PageViewPayload): Promise<boolean> {
-    if (!this.isConfigured()) {
+    if (!this.isConfigured() || isBotUserAgent(payload.userAgent)) {
       return false;
     }
 
@@ -80,7 +102,11 @@ export class Ga4MeasurementProtocolTracker implements AnalyticsTracker {
             page_title: payload.pageTitle.slice(0, 120),
             page_visibility: payload.visibility,
             engagement_time_msec: 100,
-            session_id: buildSessionId()
+            session_id: buildSessionId(),
+            ...(sanitizeReferrer(payload.pageReferrer) ? { page_referrer: sanitizeReferrer(payload.pageReferrer) } : {}),
+            ...(payload.visitorCountry && /^[A-Z]{2}$/i.test(payload.visitorCountry)
+              ? { visitor_country: payload.visitorCountry.toUpperCase() }
+              : {})
           }
         }
       ]

@@ -22,7 +22,8 @@ import {
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
 import { sanitizeHtml } from "../sanitizer/html-sanitizer.js";
 import { RenderCache } from "./cache.js";
-import { Ga4MeasurementProtocolTracker, type AnalyticsTracker } from "../analytics/ga4-mp.js";
+import { Ga4MeasurementProtocolTracker, isBotUserAgent, type AnalyticsTracker } from "../analytics/ga4-mp.js";
+import { extractMetaDescription, getDefaultOgImagePng } from "../sanitizer/og-image.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
 
 export interface RendererAppDependencies {
@@ -90,20 +91,50 @@ function renderPlatformFooter(opts: PlatformFooterOptions): string {
   }
   const safeHome = escapeHtml(opts.projectHomeUrl);
   const safeEco = escapeHtml(opts.ecosystemUrl);
-  return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner"><a href="${safeHome}" rel="noopener noreferrer" target="_blank">Pages Arcana</a><span class="pa-platform-footer-sep" aria-hidden="true">·</span><span>An <a href="${safeEco}" rel="noopener noreferrer" target="_blank">Arcanada</a> ecosystem project</span></div></footer>`;
+  return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner"><a href="${safeHome}" rel="noopener noreferrer" target="_blank">Pages Arcana</a><span class="pa-platform-footer-sep" aria-hidden="true">·</span><span>Part of the <a href="${safeEco}" rel="noopener noreferrer" target="_blank">Arcanada</a></span></div></footer>`;
 }
 
 function compileIsolatedDocument(
   page: PageRecord,
   assets: AssetRecord[],
   mode: "unlisted" | "private",
-  footer: PlatformFooterOptions
+  footer: PlatformFooterOptions,
+  rendererOrigin: string
 ): string {
   const resolver = buildAssetResolver(page, assets, mode);
   const safeHtml = sanitizeHtml(page.html, resolver);
   const safeCss = sanitizeCss(page.css, { scope: ".pa-user" });
   const safeTitle = escapeHtml(page.title);
+  const safeDesc = escapeHtml(extractMetaDescription(safeHtml.html, page.title));
   const footerHtml = renderPlatformFooter(footer);
+
+  const originClean = rendererOrigin.replace(/\/+$/, "");
+  let ogTags = "";
+  if (mode === "unlisted" && page.shortCode) {
+    const pageUrl = escapeHtml(`${originClean}/${page.shortCode}`);
+    const firstAsset = assets[0];
+    const ogImgUrl = firstAsset
+      ? escapeHtml(`${originClean}/a/${page.shortCode}/${page.revocationEpoch}/${firstAsset.id}`)
+      : escapeHtml(`${originClean}/og-default.png`);
+    const ogImgW = firstAsset ? firstAsset.width : 1200;
+    const ogImgH = firstAsset ? firstAsset.height : 630;
+    const ogImgMime = firstAsset ? firstAsset.mimeType : "image/png";
+    ogTags = `
+  <meta name="description" content="${safeDesc}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Pages Arcana">
+  <meta property="og:title" content="${safeTitle}">
+  <meta property="og:description" content="${safeDesc}">
+  <meta property="og:url" content="${pageUrl}">
+  <meta property="og:image" content="${ogImgUrl}">
+  <meta property="og:image:type" content="${ogImgMime}">
+  <meta property="og:image:width" content="${ogImgW}">
+  <meta property="og:image:height" content="${ogImgH}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${safeTitle}">
+  <meta name="twitter:description" content="${safeDesc}">
+  <meta name="twitter:image" content="${ogImgUrl}">`;
+  }
 
   return `<!doctype html>
 <html lang="en">
@@ -112,7 +143,7 @@ function compileIsolatedDocument(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
-  <title>${safeTitle} — Pages Arcana</title>
+  <title>${safeTitle} — Pages Arcana</title>${ogTags}
   <style>
 ${CURATED_COMPONENT_STYLES}
   </style>
@@ -178,7 +209,9 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     reply.header("X-Frame-Options", "DENY");
     reply.header("X-Robots-Tag", "noindex, nofollow");
     reply.header("Cross-Origin-Opener-Policy", "same-origin");
-    reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    if (!reply.getHeader("cross-origin-resource-policy")) {
+      reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    }
     reply.header(
       "Permissions-Policy",
       "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
@@ -221,6 +254,14 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     };
   });
 
+  // Default Open Graph preview image for pages without uploaded raster assets (PA-22)
+  app.get("/og-default.png", async (_req, reply) => {
+    reply.header("Cross-Origin-Resource-Policy", "cross-origin");
+    reply.header("Cache-Control", "public, max-age=86400");
+    reply.type("image/png");
+    return reply.send(getDefaultOgImagePng());
+  });
+
   // Strict crawler block on isolated renderer origin
   app.get("/robots.txt", async (_req, reply) => {
     reply.header("Cache-Control", "public, max-age=300");
@@ -260,7 +301,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     } else {
       metrics.inc("render_cache_misses");
       const assets = store.listAssetsForPage(page.id);
-      const html = compileIsolatedDocument(page, assets, "unlisted", resolveFooterOptions(page.ownerSub));
+      const html = compileIsolatedDocument(page, assets, "unlisted", resolveFooterOptions(page.ownerSub), rendererOrigin);
       const etag = `"${crypto.createHash("sha256").update(html).digest("hex").slice(0, 24)}"`;
       cached = {
         pageId: page.id,
@@ -274,12 +315,21 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     metrics.observeRenderLatency(performance.now() - start);
-    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
+    const userAgent = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"] : "";
+    const pageReferrer = typeof request.headers["referer"] === "string" ? request.headers["referer"] : undefined;
+    const visitorCountry = typeof request.headers["cf-ipcountry"] === "string" ? request.headers["cf-ipcountry"] : undefined;
+    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${userAgent}`;
+    if (!isBotUserAgent(userAgent)) {
+      store.incrementViewCount(page.id);
+    }
     void analytics.trackPageView({
       pageLocation: `${rendererOrigin}/${page.shortCode}`,
       pageTitle: page.title,
       visibility: "unlisted",
-      clientHint
+      clientHint,
+      userAgent,
+      pageReferrer,
+      visitorCountry
     });
     reply.header("ETag", cached.etag);
     reply.header("X-Pages-Revocation-Epoch", String(page.revocationEpoch));
@@ -316,6 +366,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
 
       reply.header("Content-Type", asset.mimeType);
       reply.header("Content-Disposition", `inline; filename="${asset.filename}"`);
+      reply.header("Cross-Origin-Resource-Policy", "cross-origin");
       reply.header("ETag", `"${asset.sha256.slice(0, 24)}"`);
       reply.header("X-Pages-Revocation-Epoch", String(page.revocationEpoch));
       reply.header("X-Cache-Tag", `page:${page.id}:epoch:${page.revocationEpoch}`);
@@ -386,7 +437,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     const assets = store.listAssetsForPage(page.id);
-    const html = compileIsolatedDocument(page, assets, "private", resolveFooterOptions(page.ownerSub));
+    const html = compileIsolatedDocument(page, assets, "private", resolveFooterOptions(page.ownerSub), rendererOrigin);
     metrics.observeRenderLatency(performance.now() - start);
     const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
     void analytics.trackPageView({

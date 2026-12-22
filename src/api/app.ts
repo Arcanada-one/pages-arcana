@@ -21,6 +21,7 @@ import { PurgeQueue, type PurgeOutcome } from "./purge-queue.js";
 import { clientAddress, quietNotFound } from "../logging.js";
 import { PilotMetrics } from "../storage/metrics.js";
 import { escapeHtml } from "../sanitizer/components.js";
+import { getDefaultOgImagePng } from "../sanitizer/og-image.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
 import {
   buildLandingHtml,
@@ -166,6 +167,7 @@ function serializePage(page: PageRecord, assets: AssetRecord[], config: AppConfi
     createdAt: new Date(page.createdAt).toISOString(),
     updatedAt: new Date(page.updatedAt).toISOString(),
     permanent: page.permanent,
+    viewCount: page.viewCount,
     expiresAt: page.expiresAt ? new Date(page.expiresAt).toISOString() : null,
     revokedAt: page.revokedAt ? new Date(page.revokedAt).toISOString() : null,
     links: {
@@ -298,7 +300,9 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
     reply.header("Cross-Origin-Opener-Policy", "same-origin");
-    reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    if (!reply.getHeader("cross-origin-resource-policy")) {
+      reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    }
     reply.header("X-Frame-Options", "DENY");
     const pathname = request.url.split("?", 1)[0] ?? request.url;
     if (pathname === "/en/" || pathname === "/ru/" || pathname === "/zh-Hans/") {
@@ -600,6 +604,14 @@ ${alternateBlock}
   </url>
 </urlset>
 `;
+  });
+
+  // Default Open Graph preview image (single-domain arcanada.page/og-default.png, PA-22)
+  app.get("/og-default.png", async (_request, reply) => {
+    reply.header("Cross-Origin-Resource-Policy", "cross-origin");
+    reply.header("Cache-Control", "public, max-age=86400");
+    reply.type("image/png");
+    return reply.send(getDefaultOgImagePng());
   });
 
   // Curated component catalog (public metadata)
