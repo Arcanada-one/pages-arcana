@@ -177,7 +177,10 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
     // Active switcher pill :hover rules must keep contrast (never overridden by generic .pa-theme-opt:hover)
     expect(THEME_SWITCHER_STYLES).toContain("#pa-theme-dark:checked ~ .pa-theme-bar .pa-theme-opt-dark:hover");
     expect(THEME_SWITCHER_STYLES).toContain("#pa-theme-light:checked ~ .pa-theme-bar .pa-theme-opt-light:hover");
-    expect(THEME_SWITCHER_STYLES).toContain("#pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt-auto:hover");
+    expect(THEME_SWITCHER_STYLES).not.toContain("#pa-theme-auto");
+    // PA-16: dark/light overrides cover p/li/h* backgrounds and Fz7qsK0k callout/marked classes
+    expect(THEME_SWITCHER_STYLES).toContain(".take, .ask,");
+    expect(THEME_SWITCHER_STYLES).toContain("tr.marked");
   });
 
   it("renders pure-CSS theme controls on both /:shortCode and /p/:pageId for an NhUN0k3J-modeled light report with zero JS and no footer", async () => {
@@ -216,20 +219,20 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
 
     for (const res of [unlistedRes, privateRes]) {
       expect(res.statusCode).toBe(200);
-      // Strict zero-JS CSP & sandbox preserved
+      // Hash-pinned platform theme script CSP (zero user JS)
       const csp = String(res.headers["content-security-policy"]);
-      expect(csp).toContain("script-src 'none'");
-      expect(csp).toContain("sandbox allow-popups allow-popups-to-escape-sandbox");
-      expect(csp).not.toContain("allow-scripts");
-      expect(csp).not.toContain("allow-same-origin");
-      expect(res.body).not.toContain("<script");
+      expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
+      expect(csp).toContain("sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+      expect(res.body).toContain("pages_arcana_theme");
+      expect(res.body.slice(res.body.indexOf('<div class="pa-user-frame">'))).not.toContain("<script");
       expect(res.body).not.toContain("<form");
       expect(res.body).not.toMatch(/\son[a-z]+=/i);
 
-      // Footer / privacy notice remains removed
+      // Old privacy notice wall remains removed; mandatory default Arcanada footer is rendered
       expect(res.body).not.toContain("pa-shell-foot");
       expect(res.body).not.toContain("Rendered by Pages Arcana");
       expect(res.body).not.toContain("No privacy / confidentiality");
+      expect(res.body).toContain('class="pa-platform-footer"');
 
       // Parse DOM and verify exact structure + style order
       const doc = parse(res.body);
@@ -259,22 +262,20 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
       expect(bodyChildren.map((el: any) => getAttr(el, "class"))).toEqual([
         "pa-theme-input",
         "pa-theme-input",
-        "pa-theme-input",
+        undefined,
         "pa-theme-bar",
-        "pa-user-frame"
+        "pa-user-frame",
+        "pa-platform-footer"
       ]);
-      expect(bodyChildren.slice(0, 3).map((el: any) => getAttr(el, "id"))).toEqual([
-        "pa-theme-auto",
+      expect(bodyChildren.slice(0, 2).map((el: any) => getAttr(el, "id"))).toEqual([
         "pa-theme-light",
         "pa-theme-dark"
       ]);
       expect(getAttr(bodyChildren[0], "checked")).toBe("");
       expect(getAttr(bodyChildren[1], "checked")).toBeUndefined();
-      expect(getAttr(bodyChildren[2], "checked")).toBeUndefined();
 
       const labels = collectElements(bodyChildren[3]).filter((el) => el.tagName === "label");
       expect(labels.map((el) => getAttr(el, "for"))).toEqual([
-        "pa-theme-auto",
         "pa-theme-light",
         "pa-theme-dark"
       ]);
@@ -393,7 +394,8 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
     expect(res.statusCode).toBe(200);
     // Author dark CSS remains active when #pa-theme-auto is checked by default
     expect(res.body).toContain(".pa-user,.pa-user{background:#0b0b0b;color:#efefef}");
-    expect(res.body).toContain('id="pa-theme-auto" checked');
+    expect(res.body).toContain('id="pa-theme-light" checked');
+    expect(res.body).not.toContain('id="pa-theme-auto"');
     // Light theme overrides come AFTER author CSS and force light canvas, surfaces, tables, code, and links
     const authorPos = res.body.indexOf(".pa-user .card{background:#18181b");
     const lightOverridePos = res.body.indexOf("#pa-theme-light:checked ~ .pa-user-frame > .pa-user");
@@ -449,8 +451,8 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
     const doc = parse(res.body);
     const allInputs = collectElements(doc).filter((el) => el.tagName === "input");
     const allLabels = collectElements(doc).filter((el) => el.tagName === "label");
-    expect(allInputs).toHaveLength(3);
-    expect(allLabels).toHaveLength(3);
+    expect(allInputs).toHaveLength(2);
+    expect(allLabels).toHaveLength(2);
 
     // Nothing inside .pa-user-frame can carry pa-theme-* classes/ids or input/label tags
     const frame = collectElements(doc).find((el) => getAttr(el, "class") === "pa-user-frame");

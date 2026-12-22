@@ -21,6 +21,12 @@ const ConfigSchema = z.object({
   // Feature gate: external public uploads disabled by default until PA-07/PA-08 admission
   publicBetaUploadsEnabled: z.boolean().default(false),
   pilotAllowedSubjects: z.array(z.string()).default([]),
+  // PA-19/PA-20/PA-18: internal permanent retention, paid permanent storage, and paid custom footer entitlements
+  permanentRetentionSubjects: z.array(z.string()).default([]),
+  paidPermanentStorageSubjects: z.array(z.string()).default([]),
+  paidCustomFooterSubjects: z.array(z.string()).default([]),
+  projectHomeUrl: z.string().url().default("https://arcanada.page/"),
+  ecosystemUrl: z.string().url().default("https://arcanada.ai/"),
 
   // Pilot default quotas (defaults to validate, not measured capacity)
   maxHtmlBytes: z.coerce.number().int().positive().default(131072), // 128 KiB
@@ -81,6 +87,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...readPilotSubjectsFile(env.PILOT_ALLOWED_SUBJECTS_FILE)
   ];
 
+  const parseCsv = (raw: string | undefined): string[] =>
+    (raw ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  const rawPermanentRetention = Array.from(
+    new Set([...rawPilot, ...parseCsv(env.PERMANENT_RETENTION_SUBJECTS)])
+  );
+  const rawPaidPermanent = parseCsv(env.PAID_PERMANENT_STORAGE_SUBJECTS);
+  const rawPaidCustomFooter = parseCsv(env.PAID_CUSTOM_FOOTER_SUBJECTS);
+
   const parsed = ConfigSchema.parse({
     apiHost: env.API_HOST,
     apiPort: env.API_PORT,
@@ -97,6 +114,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     authIntrospectionClientSecret: env.AUTH_INTROSPECTION_CLIENT_SECRET,
     publicBetaUploadsEnabled: env.PUBLIC_BETA_UPLOADS_ENABLED === "true",
     pilotAllowedSubjects: rawPilot,
+    permanentRetentionSubjects: rawPermanentRetention,
+    paidPermanentStorageSubjects: rawPaidPermanent,
+    paidCustomFooterSubjects: rawPaidCustomFooter,
+    projectHomeUrl: env.PROJECT_HOME_URL,
+    ecosystemUrl: env.ECOSYSTEM_URL,
     maxHtmlBytes: env.MAX_HTML_BYTES,
     maxCssBytes: env.MAX_CSS_BYTES,
     maxAssetsPerPage: env.MAX_ASSETS_PER_PAGE,

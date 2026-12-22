@@ -12,7 +12,13 @@ import {
   type PageRecord
 } from "../storage/sqlite-store.js";
 import { PilotMetrics } from "../storage/metrics.js";
-import { CURATED_COMPONENT_STYLES, THEME_SWITCHER_STYLES, escapeHtml } from "../sanitizer/components.js";
+import {
+  CURATED_COMPONENT_STYLES,
+  PLATFORM_THEME_SCRIPT,
+  PLATFORM_THEME_SCRIPT_CSP_HASH,
+  THEME_SWITCHER_STYLES,
+  escapeHtml
+} from "../sanitizer/components.js";
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
 import { sanitizeHtml } from "../sanitizer/html-sanitizer.js";
 import { RenderCache } from "./cache.js";
@@ -65,15 +71,39 @@ function buildAssetResolver(
   };
 }
 
+interface PlatformFooterOptions {
+  projectHomeUrl: string;
+  ecosystemUrl: string;
+  customText?: string | null;
+  customUrl?: string | null;
+}
+
+function renderPlatformFooter(opts: PlatformFooterOptions): string {
+  const customText = opts.customText?.trim();
+  if (customText) {
+    const safeText = escapeHtml(customText);
+    const safeUrl = opts.customUrl && /^https:\/\//i.test(opts.customUrl) ? escapeHtml(opts.customUrl) : null;
+    const inner = safeUrl
+      ? `<a href="${safeUrl}" rel="noopener noreferrer nofollow" target="_blank">${safeText}</a>`
+      : `<span>${safeText}</span>`;
+    return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner">${inner}</div></footer>`;
+  }
+  const safeHome = escapeHtml(opts.projectHomeUrl);
+  const safeEco = escapeHtml(opts.ecosystemUrl);
+  return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner"><a href="${safeHome}" rel="noopener noreferrer" target="_blank">Pages Arcana</a><span class="pa-platform-footer-sep" aria-hidden="true">·</span><span>An <a href="${safeEco}" rel="noopener noreferrer" target="_blank">Arcanada</a> ecosystem project</span></div></footer>`;
+}
+
 function compileIsolatedDocument(
   page: PageRecord,
   assets: AssetRecord[],
-  mode: "unlisted" | "private"
+  mode: "unlisted" | "private",
+  footer: PlatformFooterOptions
 ): string {
   const resolver = buildAssetResolver(page, assets, mode);
   const safeHtml = sanitizeHtml(page.html, resolver);
   const safeCss = sanitizeCss(page.css, { scope: ".pa-user" });
   const safeTitle = escapeHtml(page.title);
+  const footerHtml = renderPlatformFooter(footer);
 
   return `<!doctype html>
 <html lang="en">
@@ -92,12 +122,11 @@ ${THEME_SWITCHER_STYLES}
   </style>
 </head>
 <body>
-  <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-auto" checked>
-  <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-light">
+  <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-light" checked>
   <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-dark">
+  <script>${PLATFORM_THEME_SCRIPT}</script>
   <nav class="pa-theme-bar" aria-label="Color theme">
     <div class="pa-theme-switch" role="radiogroup" aria-label="Color theme">
-      <label class="pa-theme-opt pa-theme-opt-auto" for="pa-theme-auto" title="Page default theme">Auto</label>
       <label class="pa-theme-opt pa-theme-opt-light" for="pa-theme-light" title="Light theme">Light</label>
       <label class="pa-theme-opt pa-theme-opt-dark" for="pa-theme-dark" title="Dark theme">Dark</label>
     </div>
@@ -105,6 +134,7 @@ ${THEME_SWITCHER_STYLES}
   <div class="pa-user-frame"><div class="pa-user"><div class="pa-root">
 ${safeHtml.html}
   </div></div></div>
+${footerHtml}
 </body>
 </html>`;
 }
@@ -114,6 +144,16 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
   const analytics: AnalyticsTracker = deps.analytics ?? new Ga4MeasurementProtocolTracker(config, metrics);
   const entitlementResolver = new EntitlementResolver(config);
   const rendererOrigin = new URL(config.rendererOrigin).origin;
+  const resolveFooterOptions = (ownerSub: string): PlatformFooterOptions => {
+    const customAllowed = entitlementResolver.hasCustomFooter(ownerSub);
+    const settings = customAllowed ? store.getAccountSettings(ownerSub) : null;
+    return {
+      projectHomeUrl: config.projectHomeUrl,
+      ecosystemUrl: config.ecosystemUrl,
+      customText: settings?.customFooterText ?? null,
+      customUrl: settings?.customFooterUrl ?? null
+    };
+  };
 
   const app = Fastify({ logger: deps.logger ?? false });
   quietNotFound(app);
@@ -131,7 +171,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     reply.removeHeader("set-cookie");
     reply.header(
       "Content-Security-Policy",
-      `default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src ${rendererOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; sandbox allow-popups allow-popups-to-escape-sandbox`
+      `default-src 'none'; script-src '${PLATFORM_THEME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; img-src ${rendererOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox`
     );
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
@@ -220,7 +260,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     } else {
       metrics.inc("render_cache_misses");
       const assets = store.listAssetsForPage(page.id);
-      const html = compileIsolatedDocument(page, assets, "unlisted");
+      const html = compileIsolatedDocument(page, assets, "unlisted", resolveFooterOptions(page.ownerSub));
       const etag = `"${crypto.createHash("sha256").update(html).digest("hex").slice(0, 24)}"`;
       cached = {
         pageId: page.id,
@@ -336,7 +376,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     entitlementResolver.requireScope(principal, "pages:read");
 
     const page = store.getPageById(request.params.pageId);
-    if (!page || page.status === "deleted" || page.expiresAt <= Date.now()) {
+    if (!page || page.status === "deleted" || (!page.permanent && page.expiresAt !== null && page.expiresAt <= Date.now())) {
       reply.header("Cache-Control", "private, no-store, max-age=0");
       return reply.code(404).send("Page not found or expired.");
     }
@@ -346,7 +386,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     const assets = store.listAssetsForPage(page.id);
-    const html = compileIsolatedDocument(page, assets, "private");
+    const html = compileIsolatedDocument(page, assets, "private", resolveFooterOptions(page.ownerSub));
     metrics.observeRenderLatency(performance.now() - start);
     const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
     void analytics.trackPageView({
@@ -373,7 +413,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
       if (
         !page ||
         page.status === "deleted" ||
-        page.expiresAt <= Date.now() ||
+        (!page.permanent && page.expiresAt !== null && page.expiresAt <= Date.now()) ||
         requestedEpoch !== page.revocationEpoch
       ) {
         reply.header("Cache-Control", "private, no-store, max-age=0");

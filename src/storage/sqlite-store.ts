@@ -26,8 +26,16 @@ export interface PageRecord {
   status: PageStatus;
   createdAt: number;
   updatedAt: number;
-  expiresAt: number;
+  permanent: boolean;
+  expiresAt: number | null;
   revokedAt: number | null;
+}
+
+export interface AccountSettingsRecord {
+  ownerSub: string;
+  customFooterText: string | null;
+  customFooterUrl: string | null;
+  updatedAt: number;
 }
 
 export interface AssetRecord {
@@ -166,7 +174,8 @@ function mapPageRow(row: Record<string, unknown>): PageRecord {
     status: String(row.status) as PageStatus,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
-    expiresAt: Number(row.expires_at),
+    permanent: Boolean(Number(row.permanent ?? 0)),
+    expiresAt: Boolean(Number(row.permanent ?? 0)) ? null : Number(row.expires_at),
     revokedAt: row.revoked_at === null ? null : Number(row.revoked_at)
   };
 }
@@ -221,6 +230,7 @@ export class PagesStore {
         status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked', 'deleted')),
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
+        permanent INTEGER NOT NULL DEFAULT 0,
         expires_at INTEGER NOT NULL,
         revoked_at INTEGER
       );
@@ -266,9 +276,18 @@ export class PagesStore {
       );
 
       CREATE INDEX IF NOT EXISTS idx_write_ledger_owner ON write_ledger(owner_sub, created_at);
+
+      -- PA-18: paid account cabinet settings (custom footer)
+      CREATE TABLE IF NOT EXISTS account_settings (
+        owner_sub TEXT PRIMARY KEY,
+        custom_footer_text TEXT,
+        custom_footer_url TEXT,
+        updated_at INTEGER NOT NULL
+      );
     `);
 
     this.ensureShortCodeMigration();
+    this.ensureRetentionMigration();
     this.backfillMissingShortCodes();
   }
 
@@ -281,6 +300,56 @@ export class PagesStore {
     this.db.exec(
       `CREATE UNIQUE INDEX IF NOT EXISTS idx_pages_short_code ON pages(short_code) WHERE short_code IS NOT NULL`
     );
+  }
+
+  private ensureRetentionMigration(): void {
+    const columns = this.db.prepare(`PRAGMA table_info(pages)`).all() as Array<{ name: string }>;
+    const hasPermanent = columns.some((c) => c.name === "permanent");
+    if (!hasPermanent) {
+      this.db.exec(`ALTER TABLE pages ADD COLUMN permanent INTEGER NOT NULL DEFAULT 0`);
+    }
+    // PA-19: backfill existing non-deleted pages owned by Arcanada internal accounts to permanent retention
+    if (this.config.permanentRetentionSubjects.length > 0) {
+      const stmt = this.db.prepare(
+        `UPDATE pages SET permanent = 1 WHERE owner_sub = ? AND status != 'deleted' AND permanent = 0`
+      );
+      for (const sub of this.config.permanentRetentionSubjects) {
+        stmt.run(sub);
+      }
+    }
+  }
+
+  getAccountSettings(ownerSub: string): AccountSettingsRecord | null {
+    const row = this.db
+      .prepare(`SELECT owner_sub, custom_footer_text, custom_footer_url, updated_at FROM account_settings WHERE owner_sub = ?`)
+      .get(ownerSub) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      ownerSub: String(row.owner_sub),
+      customFooterText: row.custom_footer_text === null ? null : String(row.custom_footer_text),
+      customFooterUrl: row.custom_footer_url === null ? null : String(row.custom_footer_url),
+      updatedAt: Number(row.updated_at)
+    };
+  }
+
+  upsertAccountSettings(input: {
+    ownerSub: string;
+    customFooterText: string | null;
+    customFooterUrl: string | null;
+    now?: number;
+  }): AccountSettingsRecord {
+    const now = input.now ?? Date.now();
+    this.db
+      .prepare(
+        `INSERT INTO account_settings (owner_sub, custom_footer_text, custom_footer_url, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(owner_sub) DO UPDATE SET
+           custom_footer_text = excluded.custom_footer_text,
+           custom_footer_url = excluded.custom_footer_url,
+           updated_at = excluded.updated_at`
+      )
+      .run(input.ownerSub, input.customFooterText, input.customFooterUrl, now);
+    return this.getAccountSettings(input.ownerSub)!;
   }
 
   private generateUniqueShortCode(): string {
@@ -398,7 +467,7 @@ export class PagesStore {
   } {
     const cutoff = now - this.config.expiredPageGraceDays * 86_400_000;
     const expired = this.db
-      .prepare(`SELECT * FROM pages WHERE status != 'deleted' AND expires_at <= ?`)
+      .prepare(`SELECT * FROM pages WHERE status != 'deleted' AND permanent = 0 AND expires_at <= ?`)
       .all(cutoff) as Record<string, unknown>[];
     const expiredTombstoned: string[] = [];
     for (const row of expired) {
@@ -427,7 +496,7 @@ export class PagesStore {
     const row = this.db
       .prepare(
         `SELECT COUNT(*) AS cnt FROM pages
-         WHERE owner_sub = ? AND status = 'active' AND expires_at > ?`
+         WHERE owner_sub = ? AND status = 'active' AND (permanent = 1 OR expires_at > ?)`
       )
       .get(ownerSub, now) as { cnt: number };
     return Number(row.cnt);
@@ -440,6 +509,7 @@ export class PagesStore {
     html: string;
     css: string;
     ttlDays?: number;
+    permanent?: boolean;
     now?: number;
   }): PageRecord {
     const now = input.now ?? Date.now();
@@ -470,20 +540,24 @@ export class PagesStore {
       );
     }
 
-    const ttlDays = input.ttlDays ?? this.config.defaultTtlDays;
-    if (ttlDays < 1 || ttlDays > this.config.maxTtlDays) {
-      throw new StoreError(
-        400,
-        "INVALID_TTL_DAYS",
-        `TTL must be between 1 and ${this.config.maxTtlDays} days`
-      );
+    const permanent = Boolean(input.permanent);
+    let expiresAt = now + this.config.defaultTtlDays * 86_400_000;
+    if (!permanent) {
+      const ttlDays = input.ttlDays ?? this.config.defaultTtlDays;
+      if (ttlDays < 1 || ttlDays > this.config.maxTtlDays) {
+        throw new StoreError(
+          400,
+          "INVALID_TTL_DAYS",
+          `TTL must be between 1 and ${this.config.maxTtlDays} days`
+        );
+      }
+      expiresAt = now + ttlDays * 86_400_000;
     }
 
     const writtenBytes = htmlBytes + cssBytes + Buffer.byteLength(input.title, "utf8");
     this.assertWriteAllowed(input.ownerSub, writtenBytes, 0, now);
 
     const id = generateOpaqueId("pg", 18);
-    const expiresAt = now + ttlDays * 86_400_000;
 
     // Private by default: share_token and short_code are always NULL on creation
     this.db
@@ -491,8 +565,8 @@ export class PagesStore {
         `INSERT INTO pages (
           id, owner_sub, title, archetype, html, css, html_bytes, css_bytes,
           visibility, share_token, short_code, revocation_epoch, revision, status,
-          created_at, updated_at, expires_at, revoked_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'private', NULL, NULL, 1, 1, 'active', ?, ?, ?, NULL)`
+          created_at, updated_at, permanent, expires_at, revoked_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'private', NULL, NULL, 1, 1, 'active', ?, ?, ?, ?, NULL)`
       )
       .run(
         id,
@@ -505,6 +579,7 @@ export class PagesStore {
         cssBytes,
         now,
         now,
+        permanent ? 1 : 0,
         expiresAt
       );
     this.recordWrite(input.ownerSub, writtenBytes, now);
@@ -535,7 +610,7 @@ export class PagesStore {
     const row = this.db
       .prepare(
         `SELECT * FROM pages
-         WHERE short_code = ? AND visibility = 'unlisted' AND status = 'active' AND expires_at > ?`
+         WHERE short_code = ? AND visibility = 'unlisted' AND status = 'active' AND (permanent = 1 OR expires_at > ?)`
       )
       .get(shortCode, now) as Record<string, unknown> | undefined;
     return row ? mapPageRow(row) : null;
@@ -545,7 +620,7 @@ export class PagesStore {
     const row = this.db
       .prepare(
         `SELECT * FROM pages
-         WHERE (share_token = ? OR short_code = ?) AND visibility = 'unlisted' AND status = 'active' AND expires_at > ?`
+         WHERE (share_token = ? OR short_code = ?) AND visibility = 'unlisted' AND status = 'active' AND (permanent = 1 OR expires_at > ?)`
       )
       .get(shareToken, shareToken, now) as Record<string, unknown> | undefined;
     return row ? mapPageRow(row) : null;
@@ -570,6 +645,7 @@ export class PagesStore {
     html?: string;
     css?: string;
     ttlDays?: number;
+    permanent?: boolean;
     now?: number;
   }): PageRecord {
     const now = input.now ?? Date.now();
@@ -598,8 +674,9 @@ export class PagesStore {
       );
     }
 
-    let nextExpiresAt = existing.expiresAt;
-    if (input.ttlDays !== undefined) {
+    const nextPermanent = input.permanent !== undefined ? Boolean(input.permanent) : existing.permanent;
+    let nextExpiresAt = existing.expiresAt ?? now + this.config.defaultTtlDays * 86_400_000;
+    if (!nextPermanent && input.ttlDays !== undefined) {
       if (input.ttlDays < 1 || input.ttlDays > this.config.maxTtlDays) {
         throw new StoreError(
           400,
@@ -621,7 +698,7 @@ export class PagesStore {
       .prepare(
         `UPDATE pages
          SET title = ?, archetype = ?, html = ?, css = ?, html_bytes = ?, css_bytes = ?,
-             revision = revision + 1, updated_at = ?, expires_at = ?
+             revision = revision + 1, updated_at = ?, permanent = ?, expires_at = ?
          WHERE id = ? AND owner_sub = ?`
       )
       .run(
@@ -632,6 +709,7 @@ export class PagesStore {
         htmlBytes,
         cssBytes,
         now,
+        nextPermanent ? 1 : 0,
         nextExpiresAt,
         existing.id,
         existing.ownerSub
@@ -647,13 +725,15 @@ export class PagesStore {
     visibility: PageVisibility;
     rotateToken?: boolean;
     ttlDays?: number;
+    permanent?: boolean;
     now?: number;
   }): { page: PageRecord; revokedEpochFrom: number | null } {
     const now = input.now ?? Date.now();
     const existing = this.getPageForOwner(input.pageId, input.ownerSub);
 
-    let nextExpiresAt = existing.expiresAt;
-    if (input.ttlDays !== undefined) {
+    const nextPermanent = input.permanent !== undefined ? Boolean(input.permanent) : existing.permanent;
+    let nextExpiresAt = existing.expiresAt ?? now + this.config.defaultTtlDays * 86_400_000;
+    if (!nextPermanent && input.ttlDays !== undefined) {
       if (input.ttlDays < 1 || input.ttlDays > this.config.maxTtlDays) {
         throw new StoreError(
           400,
@@ -698,10 +778,10 @@ export class PagesStore {
       .prepare(
         `UPDATE pages
          SET visibility = 'unlisted', share_token = ?, short_code = ?, revocation_epoch = ?,
-             status = 'active', updated_at = ?, expires_at = ?
+             status = 'active', updated_at = ?, permanent = ?, expires_at = ?
          WHERE id = ? AND owner_sub = ?`
       )
-      .run(nextToken, nextShortCode, nextEpoch, now, nextExpiresAt, existing.id, existing.ownerSub);
+      .run(nextToken, nextShortCode, nextEpoch, now, nextPermanent ? 1 : 0, nextExpiresAt, existing.id, existing.ownerSub);
 
     if (input.rotateToken) {
       this.db

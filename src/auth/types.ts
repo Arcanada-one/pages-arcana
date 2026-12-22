@@ -38,6 +38,11 @@ export interface PublishingEntitlement {
   readonly scopes: PagesScope[];
   readonly uploadsAdmitted: boolean;
   readonly admissionReason: string;
+  readonly features: {
+    readonly permanentStorage: boolean;
+    readonly permanentStorageDefault: boolean;
+    readonly customFooter: boolean;
+  };
   readonly limits: {
     readonly maxHtmlBytes: number;
     readonly maxCssBytes: number;

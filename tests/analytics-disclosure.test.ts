@@ -426,10 +426,13 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(ready.ga4MeasurementProtocolConfigured).toBe(true);
 
     // Zero-JS sandbox preserved + X-Robots-Tag noindex, nofollow
-    expect(view1.headers["content-security-policy"]).toContain("script-src 'none'");
+    expect(view1.headers["content-security-policy"]).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(view1.headers["content-security-policy"]).toContain("sandbox");
     expect(view1.headers["x-robots-tag"]).toBe("noindex, nofollow");
-    expect(view1.body).not.toContain("<script");
+    // Only the single hashed platform theme script is emitted; zero user scripts inside .pa-user-frame
+    const userFrameStart = view1.body.indexOf('<div class="pa-user-frame">');
+    expect(view1.body.slice(userFrameStart)).not.toContain("<script");
+    expect(view1.headers["content-security-policy"]).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(view1.body).not.toContain("top-secret-mp-key-never-leak");
     expect(view1.body).toContain('<meta name="robots" content="noindex, nofollow">');
     expect(view1.body).not.toContain("No privacy / confidentiality");

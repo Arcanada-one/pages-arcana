@@ -1,3 +1,5 @@
+import crypto from "node:crypto";
+
 export const CURATED_COMPONENT_STYLES = `
 :root {
   --pa-bg: #ffffff;
@@ -77,10 +79,41 @@ th { background: var(--pa-surface); font-weight: 600; }
 `.trim();
 
 /**
- * Pure-CSS platform theme switcher & full Light/Dark theme overrides.
+ * Static platform-only theme bootstrap & persistence script (zero user input).
+ * - Only Light or Dark mode (no Auto option).
+ * - On first visit, reads OS prefers-color-scheme and persists it to localStorage ("pages_arcana_theme").
+ * - Subsequent visits restore the saved choice; clicking Light/Dark updates localStorage.
+ * - Authorized exclusively by its exact SHA-256 hash in the renderer CSP script-src directive.
+ */
+export const PLATFORM_THEME_SCRIPT = `(function(){
+"use strict";
+var K="pages_arcana_theme";
+var l=document.getElementById("pa-theme-light");
+var d=document.getElementById("pa-theme-dark");
+if(!l||!d)return;
+var t=null;
+try{t=window.localStorage.getItem(K);}catch(_e){}
+if(t!=="light"&&t!=="dark"){
+  try{t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}catch(_e){t="light";}
+  try{window.localStorage.setItem(K,t);}catch(_e){}
+}
+if(t==="dark"){d.checked=true;l.checked=false;}else{l.checked=true;d.checked=false;}
+function save(v){try{window.localStorage.setItem(K,v);}catch(_e){}}
+l.addEventListener("change",function(){if(l.checked)save("light");});
+d.addEventListener("change",function(){if(d.checked)save("dark");});
+})();`;
+
+export const PLATFORM_THEME_SCRIPT_CSP_HASH = `sha256-${crypto
+  .createHash("sha256")
+  .update(PLATFORM_THEME_SCRIPT, "utf8")
+  .digest("base64")}`;
+
+/**
+ * Platform 2-state Light/Dark theme switcher, full Dark/Light style overrides (PA-16/PA-17),
+ * and mandatory platform footer styles (PA-18).
  * Emitted in a platform <style> AFTER the author <style> so sibling combinators
  * (#pa-theme-dark:checked ~ .pa-user-frame / #pa-theme-light:checked ~ .pa-user-frame)
- * reliably replace normal author page styles while keeping zero JS and PA-SEC-03 isolation.
+ * reliably override author colors while preserving PA-SEC-03 isolation.
  */
 export const THEME_SWITCHER_STYLES = `
 /* Platform theme switcher controls (outside .pa-user-frame) */
@@ -115,8 +148,8 @@ export const THEME_SWITCHER_STYLES = `
   gap: 2px !important;
   padding: 3px !important;
   border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.9) !important;
-  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
   backdrop-filter: blur(10px) !important;
   -webkit-backdrop-filter: blur(10px) !important;
@@ -125,7 +158,7 @@ export const THEME_SWITCHER_STYLES = `
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 5px 10px !important;
+  padding: 5px 11px !important;
   border-radius: 999px !important;
   font-size: 12px !important;
   font-weight: 600 !important;
@@ -140,15 +173,13 @@ export const THEME_SWITCHER_STYLES = `
 .pa-theme-opt:hover {
   color: #0f172a !important;
 }
-#pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt-auto,
-#pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt-auto:hover,
 #pa-theme-light:checked ~ .pa-theme-bar .pa-theme-opt-light,
 #pa-theme-light:checked ~ .pa-theme-bar .pa-theme-opt-light:hover {
   background: #0f172a !important;
   color: #ffffff !important;
 }
 #pa-theme-dark:checked ~ .pa-theme-bar .pa-theme-switch {
-  background: rgba(15, 23, 42, 0.9) !important;
+  background: rgba(15, 23, 42, 0.92) !important;
   border-color: rgba(148, 163, 184, 0.28) !important;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45) !important;
 }
@@ -163,35 +194,58 @@ export const THEME_SWITCHER_STYLES = `
   background: #f8fafc !important;
   color: #0f172a !important;
 }
-#pa-theme-light:checked ~ .pa-theme-bar .pa-theme-switch {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border-color: rgba(15, 23, 42, 0.16) !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
-}
-@media (prefers-color-scheme: dark) {
-  #pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-switch {
-    background: rgba(15, 23, 42, 0.9) !important;
-    border-color: rgba(148, 163, 184, 0.28) !important;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45) !important;
-  }
-  #pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt {
-    color: #cbd5e1 !important;
-  }
-  #pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt:hover {
-    color: #ffffff !important;
-  }
-  #pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt-auto,
-  #pa-theme-auto:checked ~ .pa-theme-bar .pa-theme-opt-auto:hover {
-    background: #f8fafc !important;
-    color: #0f172a !important;
-  }
-}
-#pa-theme-auto:focus-visible ~ .pa-theme-bar .pa-theme-opt-auto,
 #pa-theme-light:focus-visible ~ .pa-theme-bar .pa-theme-opt-light,
 #pa-theme-dark:focus-visible ~ .pa-theme-bar .pa-theme-opt-dark {
   outline: 2px solid #2563eb !important;
   outline-offset: 2px !important;
 }
+
+/* Platform footer (outside .pa-user-frame, PA-SEC-03 protected, PA-18) */
+.pa-platform-footer {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 14px 24px !important;
+  border-top: 1px solid #e2e8f0 !important;
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+}
+.pa-platform-footer-inner {
+  max-width: 1080px !important;
+  margin: 0 auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+.pa-platform-footer a {
+  color: #1d4ed8 !important;
+  text-decoration: none !important;
+  font-weight: 600 !important;
+}
+.pa-platform-footer a:hover {
+  text-decoration: underline !important;
+}
+.pa-platform-footer-sep {
+  opacity: 0.55 !important;
+}
+#pa-theme-dark:checked ~ .pa-platform-footer {
+  border-top-color: #263042 !important;
+  background-color: #0b0f17 !important;
+  color: #94a3b8 !important;
+}
+#pa-theme-dark:checked ~ .pa-platform-footer a {
+  color: #7dd3fc !important;
+}
+#pa-theme-dark:checked ~ .pa-platform-footer a:hover {
+  color: #bae6fd !important;
+}
+
 @media print {
   .pa-theme-bar { display: none !important; }
 }
@@ -278,6 +332,7 @@ body:has(> #pa-theme-dark:checked) {
 }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(
   main, header, footer, nav, section, article,
+  p, ul, ol, li, dl, dt, dd,
   div:has(*):not(:has(> :only-child:empty[style*="width"])):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb):not(.tr):not(.fl),
   div:not(:empty):not(:has(*)):not([style*="width"]):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb > div):not(.tr):not(.fl):not(.p1):not(.p2):not(.n1):not(.n2):not(.md):not(.em)
 ) {
@@ -290,6 +345,7 @@ body:has(> #pa-theme-dark:checked) {
   aside, details, figure, blockquote,
   .pa-metric, .pa-callout, .pa-bar-chart,
   .card, .kpi, .panel, .box, .tile, .callout, .alert, .banner, .well, .surface, .sheet, .modal, .stat, .summary, .widget, .lang-sw,
+  .take, .ask, .highlight, .notice, .tip, .info, .warn, .warning, .matrix,
   [class$="-card" i], [class*="-card " i], [class^="card-" i],
   [class$="-panel" i], [class$="-box" i], [class$="-tile" i], [class$="-callout" i], [class$="-alert" i], [class$="-banner" i]
 ) {
@@ -311,6 +367,11 @@ body:has(> #pa-theme-dark:checked) {
   background-image: none !important;
   border-color: #263042 !important;
 }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(tr.marked, tr.highlight, tr.selected, tr.marked td, tr.highlight td) {
+  background-color: #1b2434 !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(thead, thead tr, th) {
   background-color: #1b2230 !important;
   background-image: none !important;
@@ -323,7 +384,7 @@ body:has(> #pa-theme-dark:checked) {
   color: #dbe4f0 !important;
   border-color: #263042 !important;
 }
-#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(h1, h2, h3, h4, h5, h6, strong, b, dt, summary, caption, .pa-metric-value, .pa-callout-title, .pa-bar-chart-title, .pa-timeline-title, .pa-milestone-title) {
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(h1, h2, h3, h4, h5, h6, strong, b, dt, summary, caption, .pa-metric-value, .pa-callout-title, .pa-bar-chart-title, .pa-timeline-title, .pa-milestone-title, .key) {
   color: #f1f5f9 !important;
 }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(p, li, dd, em, i, u, s, abbr, time) {
@@ -332,7 +393,8 @@ body:has(> #pa-theme-dark:checked) {
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(span:not(:empty):not(.pa-badge):not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="act" i]):not([class*="btn" i]):not([class*="tone-" i]):not(.sw)) {
   color: inherit !important;
 }
-#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(.sub, .subtitle, .note, .muted, .meta, .secondary, .caption, .hint, small, figcaption, .pa-metric-label, .pa-milestone-date, .pa-tone-neutral, .kpi .l, .kpi .n, .pick .k) {
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(.sub, .subtitle, .muted, .meta, .secondary, .caption, .hint, .sources, .eyebrow, .index, small, figcaption, .pa-metric-label, .pa-milestone-date, .pa-tone-neutral, .kpi .l, .kpi .n, .pick .k),
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(p, span, small, figcaption, div).note:not(:has(section, article, h1, h2, h3)) {
   color: #94a3b8 !important;
 }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user a {
@@ -475,6 +537,7 @@ body:has(> #pa-theme-light:checked) {
 }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :where(
   main, header, footer, nav, section, article,
+  p, ul, ol, li, dl, dt, dd,
   div:has(*):not(:has(> :only-child:empty[style*="width"])):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb):not(.tr):not(.fl),
   div:not(:empty):not(:has(*)):not([style*="width"]):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb > div):not(.tr):not(.fl):not(.p1):not(.p2):not(.n1):not(.n2):not(.md):not(.em)
 ) {
@@ -487,6 +550,7 @@ body:has(> #pa-theme-light:checked) {
   aside, details, figure, blockquote,
   .pa-metric, .pa-callout, .pa-bar-chart,
   .card, .kpi, .panel, .box, .tile, .callout, .alert, .banner, .well, .surface, .sheet, .modal, .stat, .summary, .widget, .lang-sw,
+  .take, .ask, .highlight, .notice, .tip, .info, .warn, .warning, .matrix,
   [class$="-card" i], [class*="-card " i], [class^="card-" i],
   [class$="-panel" i], [class$="-box" i], [class$="-tile" i], [class$="-callout" i], [class$="-alert" i], [class$="-banner" i]
 ) {
@@ -508,6 +572,11 @@ body:has(> #pa-theme-light:checked) {
   background-image: none !important;
   border-color: #e2e8f0 !important;
 }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(tr.marked, tr.highlight, tr.selected, tr.marked td, tr.highlight td) {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :is(thead, thead tr, th) {
   background-color: #f1f5f9 !important;
   background-image: none !important;
@@ -520,7 +589,7 @@ body:has(> #pa-theme-light:checked) {
   color: #1e293b !important;
   border-color: #e2e8f0 !important;
 }
-#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(h1, h2, h3, h4, h5, h6, strong, b, dt, summary, caption, .pa-metric-value, .pa-callout-title, .pa-bar-chart-title, .pa-timeline-title, .pa-milestone-title) {
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(h1, h2, h3, h4, h5, h6, strong, b, dt, summary, caption, .pa-metric-value, .pa-callout-title, .pa-bar-chart-title, .pa-timeline-title, .pa-milestone-title, .key) {
   color: #0f172a !important;
 }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :where(p, li, dd, em, i, u, s, abbr, time) {
@@ -529,7 +598,8 @@ body:has(> #pa-theme-light:checked) {
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :where(span:not(:empty):not(.pa-badge):not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="act" i]):not([class*="btn" i]):not([class*="tone-" i]):not(.sw)) {
   color: inherit !important;
 }
-#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(.sub, .subtitle, .note, .muted, .meta, .secondary, .caption, .hint, small, figcaption, .pa-metric-label, .pa-milestone-date, .pa-tone-neutral, .kpi .l, .kpi .n, .pick .k) {
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(.sub, .subtitle, .muted, .meta, .secondary, .caption, .hint, .sources, .eyebrow, .index, small, figcaption, .pa-metric-label, .pa-milestone-date, .pa-tone-neutral, .kpi .l, .kpi .n, .pick .k),
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(p, span, small, figcaption, div).note:not(:has(section, article, h1, h2, h3)) {
   color: #475569 !important;
 }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user a {

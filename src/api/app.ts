@@ -95,6 +95,7 @@ const CreatePageBodySchema = z
     html: z.string(),
     css: z.string().default(""),
     ttlDays: z.number().int().min(1).max(365).optional(),
+    permanent: z.boolean().optional(),
     // Explicitly detect deferred fields so callers receive a clear refusal instead of silent ignore
     visibility: z.string().optional(),
     password: z.string().optional(),
@@ -108,7 +109,8 @@ const UpdatePageBodySchema = z
     archetype: z.enum(["dashboard", "report", "infographic", "prototype", "custom"]).optional(),
     html: z.string().optional(),
     css: z.string().optional(),
-    ttlDays: z.number().int().min(1).max(365).optional()
+    ttlDays: z.number().int().min(1).max(365).optional(),
+    permanent: z.boolean().optional()
   })
   .strict();
 
@@ -117,7 +119,22 @@ const SharePageBodySchema = z
     visibility: z.enum(["private", "unlisted", "public", "discoverable"]),
     rotateToken: z.boolean().optional().default(false),
     ttlDays: z.number().int().min(1).max(365).optional(),
+    permanent: z.boolean().optional(),
     password: z.string().optional()
+  })
+  .strict();
+
+const AccountSettingsBodySchema = z
+  .object({
+    customFooterText: z.string().trim().min(1).max(160).nullable(),
+    customFooterUrl: z
+      .string()
+      .trim()
+      .url()
+      .max(512)
+      .refine((v) => /^https:\/\//i.test(v), "Custom footer URL must use https://")
+      .nullable()
+      .optional()
   })
   .strict();
 
@@ -148,7 +165,8 @@ function serializePage(page: PageRecord, assets: AssetRecord[], config: AppConfi
     cssBytes: page.cssBytes,
     createdAt: new Date(page.createdAt).toISOString(),
     updatedAt: new Date(page.updatedAt).toISOString(),
-    expiresAt: new Date(page.expiresAt).toISOString(),
+    permanent: page.permanent,
+    expiresAt: page.expiresAt ? new Date(page.expiresAt).toISOString() : null,
     revokedAt: page.revokedAt ? new Date(page.revokedAt).toISOString() : null,
     links: {
       rendererOrigin: renderer,
@@ -663,13 +681,19 @@ ${alternateBlock}
     }
 
     assertRenderableContent({ html: body.html, css: body.css });
+    if (body.permanent === true) {
+      entitlementResolver.requirePermanentStorage(principal);
+    }
+    const entitlement = entitlementResolver.resolve(principal);
+    const permanent = body.permanent !== undefined ? body.permanent : entitlement.features.permanentStorageDefault;
     const page = store.createPage({
       ownerSub: principal.sub,
       title: body.title,
       archetype: body.archetype,
       html: body.html,
       css: body.css,
-      ttlDays: body.ttlDays
+      ttlDays: body.ttlDays,
+      permanent
     });
     metrics.inc("pages_created");
     securityEvent(request, "page_created", { sub: principal.sub, pageId: page.id });
@@ -703,6 +727,9 @@ ${alternateBlock}
     enforceSubjectLimit("write", principal.sub);
 
     const body = UpdatePageBodySchema.parse(request.body);
+    if (body.permanent === true) {
+      entitlementResolver.requirePermanentStorage(principal);
+    }
     assertRenderableContent({ html: body.html, css: body.css });
     const updated = store.updatePage({
       pageId: request.params.pageId,
@@ -756,12 +783,16 @@ ${alternateBlock}
     const beforeAssets = store.listAssetsForPage(beforeShare.id);
     const prevUrls = collectUnlistedUrls(beforeShare, beforeAssets);
 
+    if (body.permanent === true) {
+      entitlementResolver.requirePermanentStorage(principal);
+    }
     const { page, revokedEpochFrom } = store.setSharing({
       pageId: request.params.pageId,
       ownerSub: principal.sub,
       visibility: body.visibility,
       rotateToken: body.rotateToken,
-      ttlDays: body.ttlDays
+      ttlDays: body.ttlDays,
+      permanent: body.permanent
     });
     if (revokedEpochFrom !== null) {
       await notifyPurge(page.id, revokedEpochFrom, prevUrls);
@@ -884,6 +915,42 @@ ${alternateBlock}
       return { deleted: true, pageId: page.id, assetId: request.params.assetId };
     }
   );
+
+  // Account cabinet settings: paid custom footer (PA-18)
+  app.get("/api/v1/account/settings", async (request) => {
+    const principal = await authenticate(request);
+    entitlementResolver.requireScope(principal, "pages:read");
+    const customFooterEntitled = entitlementResolver.hasCustomFooter(principal.sub);
+    const settings = store.getAccountSettings(principal.sub);
+    return {
+      sub: principal.sub,
+      customFooterEntitled,
+      customFooterText: customFooterEntitled ? (settings?.customFooterText ?? null) : null,
+      customFooterUrl: customFooterEntitled ? (settings?.customFooterUrl ?? null) : null
+    };
+  });
+
+  app.put("/api/v1/account/settings", async (request) => {
+    const principal = await authenticate(request);
+    entitlementResolver.requireScope(principal, "pages:write");
+    entitlementResolver.requireCustomFooter(principal);
+    enforceSubjectLimit("write", principal.sub);
+    const body = AccountSettingsBodySchema.parse(request.body);
+    const saved = store.upsertAccountSettings({
+      ownerSub: principal.sub,
+      customFooterText: body.customFooterText,
+      customFooterUrl: body.customFooterText ? (body.customFooterUrl ?? null) : null
+    });
+    for (const p of store.listPagesForOwner(principal.sub)) {
+      await notifyPurge(p.id, p.revocationEpoch, collectUnlistedUrls(p, store.listAssetsForPage(p.id)));
+    }
+    return {
+      sub: principal.sub,
+      customFooterEntitled: true,
+      customFooterText: saved.customFooterText,
+      customFooterUrl: saved.customFooterUrl
+    };
+  });
 
   // Internal pilot & service metrics (dedicated M2M pages:ops.read scope ONLY — ordinary users denied)
   app.get("/api/v1/metrics", async (request) => {

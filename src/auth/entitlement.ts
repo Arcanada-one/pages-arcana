@@ -8,9 +8,50 @@ import {
 
 export class EntitlementResolver {
   private readonly pilotSubjects: ReadonlySet<string>;
+  private readonly permanentRetentionSubjects: ReadonlySet<string>;
+  private readonly paidPermanentStorageSubjects: ReadonlySet<string>;
+  private readonly paidCustomFooterSubjects: ReadonlySet<string>;
 
   constructor(private readonly config: AppConfig) {
     this.pilotSubjects = new Set(config.pilotAllowedSubjects);
+    this.permanentRetentionSubjects = new Set([
+      ...config.pilotAllowedSubjects,
+      ...config.permanentRetentionSubjects
+    ]);
+    this.paidPermanentStorageSubjects = new Set(config.paidPermanentStorageSubjects);
+    this.paidCustomFooterSubjects = new Set(config.paidCustomFooterSubjects);
+  }
+
+  isArcanadaInternal(sub: string): boolean {
+    return this.permanentRetentionSubjects.has(sub);
+  }
+
+  hasPermanentStorage(sub: string): boolean {
+    return this.isArcanadaInternal(sub) || this.paidPermanentStorageSubjects.has(sub);
+  }
+
+  hasCustomFooter(sub: string): boolean {
+    return this.paidCustomFooterSubjects.has(sub);
+  }
+
+  requirePermanentStorage(principal: AuthenticatedPrincipal): void {
+    if (!this.hasPermanentStorage(principal.sub)) {
+      throw new AuthError(
+        403,
+        "ENTITLEMENT_PERMANENT_STORAGE_REQUIRED",
+        "Permanent page storage requires a paid permanent-storage plan or an Arcanada internal account"
+      );
+    }
+  }
+
+  requireCustomFooter(principal: AuthenticatedPrincipal): void {
+    if (!this.hasCustomFooter(principal.sub)) {
+      throw new AuthError(
+        403,
+        "ENTITLEMENT_CUSTOM_FOOTER_REQUIRED",
+        "Custom footer requires a paid custom-footer plan"
+      );
+    }
   }
 
   resolve(principal: AuthenticatedPrincipal): PublishingEntitlement {
@@ -25,6 +66,11 @@ export class EntitlementResolver {
       scopes: [...principal.scopes],
       uploadsAdmitted: admitted.allowed,
       admissionReason: admitted.reason,
+      features: {
+        permanentStorage: this.hasPermanentStorage(principal.sub),
+        permanentStorageDefault: this.isArcanadaInternal(principal.sub),
+        customFooter: this.hasCustomFooter(principal.sub)
+      },
       limits: {
         maxHtmlBytes: this.config.maxHtmlBytes,
         maxCssBytes: this.config.maxCssBytes,

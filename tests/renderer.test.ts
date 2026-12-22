@@ -129,10 +129,10 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(renderRes.statusCode).toBe(200);
     // Strict security headers & zero cookies
     expect(renderRes.headers["set-cookie"]).toBeUndefined();
-    expect(renderRes.headers["content-security-policy"]).toContain("script-src 'none'");
+    expect(renderRes.headers["content-security-policy"]).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(renderRes.headers["content-security-policy"]).toContain("sandbox");
     const sandbox = /sandbox([^;]*)/.exec(String(renderRes.headers["content-security-policy"]))?.[1]?.trim().split(/\s+/) ?? [];
-    expect(sandbox.sort()).toEqual(["allow-popups", "allow-popups-to-escape-sandbox"]);
+    expect(sandbox.sort()).toEqual(["allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
     expect(renderRes.headers["content-security-policy"]).toContain("img-src http://127.0.0.1:3811");
     expect(renderRes.headers["x-content-type-options"]).toBe("nosniff");
     expect(renderRes.headers["x-frame-options"]).toBe("DENY");
@@ -140,9 +140,10 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(renderRes.headers["cross-origin-resource-policy"]).toBe("same-origin");
     expect(renderRes.headers["referrer-policy"]).toBe("no-referrer");
 
-    // Zero user JS / SVG / iframe / form / external tracking URLs
+    // Zero user JS / SVG / iframe / form / external tracking URLs inside .pa-user-frame
     const body = renderRes.body;
-    expect(body).not.toContain("<script");
+    const userSection = body.slice(body.indexOf('<div class="pa-user-frame">'));
+    expect(userSection).not.toContain("<script");
     expect(body).not.toContain("onerror=");
     expect(body).not.toContain("onclick=");
     expect(body).not.toContain("javascript:");
@@ -224,12 +225,12 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(res.statusCode).toBe(200);
     const userStart = res.body.indexOf('<div class="pa-user">');
     expect(userStart).toBeGreaterThan(0);
-    // Content pages omit the platform shell footer / privacy notice chrome
+    // Content pages omit the old privacy notice wall and render the mandatory platform footer outside .pa-user-frame (PA-18)
     expect(res.body).not.toContain('<div class="pa-shell-foot">');
-    expect(res.body).not.toContain('<footer class="pa-footer">');
     expect(res.body).not.toContain("Rendered by Pages Arcana");
-    const bodyClose = res.body.indexOf("</body>");
-    const userBlock = res.body.slice(userStart, bodyClose);
+    const footerStart = res.body.indexOf('<footer class="pa-platform-footer"');
+    expect(footerStart).toBeGreaterThan(userStart);
+    const userBlock = res.body.slice(userStart, footerStart);
     expect(userBlock.trimEnd().endsWith("</div>")).toBe(true);
     // the user container is the only child of a platform frame, so it has no siblings to reach
     const doc = parse(res.body);
@@ -286,11 +287,12 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(bodyElements.map((e: any) => e.attrs.find((a: any) => a.name === "class")?.value)).toEqual([
       "pa-theme-input",
       "pa-theme-input",
-      "pa-theme-input",
+      undefined,
       "pa-theme-bar",
-      "pa-user-frame"
+      "pa-user-frame",
+      "pa-platform-footer"
     ]);
-    const frame = bodyElements[bodyElements.length - 1];
+    const frame = bodyElements.find((e: any) => e.attrs.find((a: any) => a.name === "class")?.value === "pa-user-frame");
     const user = frame.childNodes.find((c: any) => c.tagName);
     const inner = user.childNodes.filter((c: any) => c.tagName);
     expect(inner).toHaveLength(1);
@@ -472,13 +474,12 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
       `https://arcanada.page/a/${shared.shortCode}/1/${asset.id}`
     );
 
-    // Direct GET /:shortCode -> 200 with opaque-origin CSP sandbox (NO allow-same-origin)
+    // Direct GET /:shortCode -> 200 with strict hash-pinned platform theme script CSP
     const directRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
     expect(directRes.statusCode).toBe(200);
     const csp = String(directRes.headers["content-security-policy"]);
-    expect(csp).toContain("sandbox allow-popups allow-popups-to-escape-sandbox");
-    expect(csp).not.toContain("allow-same-origin");
-    expect(csp).toContain("script-src 'none'");
+    expect(csp).toContain("sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(csp).toContain("img-src https://arcanada.page");
     expect(directRes.headers["x-robots-tag"]).toBe("noindex, nofollow");
     expect(directRes.body).toContain(`/a/${shared.shortCode}/1/${asset.id}`);
