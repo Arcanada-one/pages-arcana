@@ -315,13 +315,34 @@ export class PagesStore {
     if (!hasViewCount) {
       this.db.exec(`ALTER TABLE pages ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0`);
     }
-    // PA-19: backfill existing non-deleted pages owned by Arcanada internal accounts to permanent retention
-    if (this.config.permanentRetentionSubjects.length > 0) {
-      const stmt = this.db.prepare(
-        `UPDATE pages SET permanent = 1 WHERE owner_sub = ? AND status != 'deleted' AND permanent = 0`
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        name TEXT PRIMARY KEY,
+        applied_at INTEGER NOT NULL
       );
-      for (const sub of this.config.permanentRetentionSubjects) {
-        stmt.run(sub);
+    `);
+    // PA-19: backfill existing non-deleted pages owned by Arcanada internal accounts once
+    // (never overwrite an explicit permanent=0 choice on subsequent restarts).
+    const migrationName = "pa19_permanent_retention_backfill";
+    const applied = this.db
+      .prepare(`SELECT 1 FROM schema_migrations WHERE name = ?`)
+      .get(migrationName);
+    if (!applied && this.config.permanentRetentionSubjects.length > 0) {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const stmt = this.db.prepare(
+          `UPDATE pages SET permanent = 1 WHERE owner_sub = ? AND status != 'deleted' AND permanent = 0`
+        );
+        for (const sub of this.config.permanentRetentionSubjects) {
+          stmt.run(sub);
+        }
+        this.db
+          .prepare(`INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`)
+          .run(migrationName, Date.now());
+        this.db.exec("COMMIT");
+      } catch (err) {
+        this.db.exec("ROLLBACK");
+        throw err;
       }
     }
   }

@@ -196,13 +196,14 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
 
   // Strict isolated-renderer security headers on EVERY response.
   // Never emit Set-Cookie on this origin.
-  // sandbox: no allow-scripts/allow-same-origin/allow-forms; allow-popups lets the sanitizer's
-  // target="_blank" links open on a user click (a bare sandbox silently blocked every link).
+  // sandbox: opaque-origin (no allow-same-origin, no allow-forms); allow-scripts is strictly
+  // pinned by SHA-256 hash to the single platform theme toggle script (zero user JS);
+  // allow-popups lets the sanitizer's target="_blank" links open on a user click.
   app.addHook("onSend", async (_request, reply, payload) => {
     reply.removeHeader("set-cookie");
     reply.header(
       "Content-Security-Policy",
-      `default-src 'none'; script-src '${PLATFORM_THEME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; img-src ${rendererOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox`
+      `default-src 'none'; script-src '${PLATFORM_THEME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; img-src ${rendererOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox`
     );
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");

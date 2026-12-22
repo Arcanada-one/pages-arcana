@@ -132,7 +132,8 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(renderRes.headers["content-security-policy"]).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(renderRes.headers["content-security-policy"]).toContain("sandbox");
     const sandbox = /sandbox([^;]*)/.exec(String(renderRes.headers["content-security-policy"]))?.[1]?.trim().split(/\s+/) ?? [];
-    expect(sandbox.sort()).toEqual(["allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
+    expect(sandbox.sort()).toEqual(["allow-popups", "allow-popups-to-escape-sandbox", "allow-scripts"]);
+    expect(sandbox).not.toContain("allow-same-origin");
     expect(renderRes.headers["content-security-policy"]).toContain("img-src http://127.0.0.1:3811");
     expect(renderRes.headers["x-content-type-options"]).toBe("nosniff");
     expect(renderRes.headers["x-frame-options"]).toBe("DENY");
@@ -478,7 +479,8 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     const directRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
     expect(directRes.statusCode).toBe(200);
     const csp = String(directRes.headers["content-security-policy"]);
-    expect(csp).toContain("sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    expect(csp).toContain("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox");
+    expect(csp).not.toContain("allow-same-origin");
     expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(csp).toContain("img-src https://arcanada.page");
     expect(directRes.headers["x-robots-tag"]).toBe("noindex, nofollow");

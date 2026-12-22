@@ -219,10 +219,11 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
 
     for (const res of [unlistedRes, privateRes]) {
       expect(res.statusCode).toBe(200);
-      // Hash-pinned platform theme script CSP (zero user JS)
+      // Hash-pinned platform theme script CSP (zero user JS, opaque-origin sandbox without allow-same-origin)
       const csp = String(res.headers["content-security-policy"]);
       expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
-      expect(csp).toContain("sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+      expect(csp).toContain("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox");
+      expect(csp).not.toContain("allow-same-origin");
       expect(res.body).toContain("pages_arcana_theme");
       expect(res.body.slice(res.body.indexOf('<div class="pa-user-frame">'))).not.toContain("<script");
       expect(res.body).not.toContain("<form");
