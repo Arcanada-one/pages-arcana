@@ -542,17 +542,19 @@ export class PagesStore {
     css: string;
     ttlDays?: number;
     permanent?: boolean;
+    maxHtmlBytes?: number;
     now?: number;
   }): PageRecord {
     const now = input.now ?? Date.now();
     const htmlBytes = Buffer.byteLength(input.html, "utf8");
     const cssBytes = Buffer.byteLength(input.css, "utf8");
 
-    if (htmlBytes > this.config.maxHtmlBytes) {
+    const htmlLimit = input.maxHtmlBytes ?? this.config.maxHtmlBytes;
+    if (htmlBytes > htmlLimit) {
       throw new StoreError(
         413,
         "QUOTA_HTML_TOO_LARGE",
-        `HTML size (${htmlBytes} bytes) exceeds pilot limit (${this.config.maxHtmlBytes} bytes)`
+        `HTML size (${htmlBytes} bytes) exceeds limit (${htmlLimit} bytes)`
       );
     }
     if (cssBytes > this.config.maxCssBytes) {
@@ -678,6 +680,7 @@ export class PagesStore {
     css?: string;
     ttlDays?: number;
     permanent?: boolean;
+    maxHtmlBytes?: number;
     now?: number;
   }): PageRecord {
     const now = input.now ?? Date.now();
@@ -691,11 +694,12 @@ export class PagesStore {
     const htmlBytes = Buffer.byteLength(nextHtml, "utf8");
     const cssBytes = Buffer.byteLength(nextCss, "utf8");
 
-    if (htmlBytes > this.config.maxHtmlBytes) {
+    const htmlLimit = input.maxHtmlBytes ?? this.config.maxHtmlBytes;
+    if (htmlBytes > htmlLimit) {
       throw new StoreError(
         413,
         "QUOTA_HTML_TOO_LARGE",
-        `HTML size (${htmlBytes} bytes) exceeds pilot limit (${this.config.maxHtmlBytes} bytes)`
+        `HTML size (${htmlBytes} bytes) exceeds limit (${htmlLimit} bytes)`
       );
     }
     if (cssBytes > this.config.maxCssBytes) {

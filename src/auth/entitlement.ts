@@ -11,6 +11,7 @@ export class EntitlementResolver {
   private readonly permanentRetentionSubjects: ReadonlySet<string>;
   private readonly paidPermanentStorageSubjects: ReadonlySet<string>;
   private readonly paidCustomFooterSubjects: ReadonlySet<string>;
+  private readonly paidExtendedLimitsSubjects: ReadonlySet<string>;
 
   constructor(private readonly config: AppConfig) {
     this.pilotSubjects = new Set(config.pilotAllowedSubjects);
@@ -20,6 +21,7 @@ export class EntitlementResolver {
     ]);
     this.paidPermanentStorageSubjects = new Set(config.paidPermanentStorageSubjects);
     this.paidCustomFooterSubjects = new Set(config.paidCustomFooterSubjects);
+    this.paidExtendedLimitsSubjects = new Set(config.paidExtendedLimitsSubjects);
   }
 
   isArcanadaInternal(sub: string): boolean {
@@ -32,6 +34,21 @@ export class EntitlementResolver {
 
   hasCustomFooter(sub: string): boolean {
     return this.paidCustomFooterSubjects.has(sub);
+  }
+
+  hasExtendedLimits(sub: string): boolean {
+    return (
+      this.isArcanadaInternal(sub) ||
+      this.paidExtendedLimitsSubjects.has(sub) ||
+      this.paidPermanentStorageSubjects.has(sub) ||
+      this.paidCustomFooterSubjects.has(sub)
+    );
+  }
+
+  effectiveMaxHtmlBytes(sub: string): number {
+    return this.hasExtendedLimits(sub)
+      ? Math.max(this.config.maxHtmlBytes, this.config.maxHtmlBytesExtended)
+      : this.config.maxHtmlBytes;
   }
 
   requirePermanentStorage(principal: AuthenticatedPrincipal): void {
@@ -72,7 +89,7 @@ export class EntitlementResolver {
         customFooter: this.hasCustomFooter(principal.sub)
       },
       limits: {
-        maxHtmlBytes: this.config.maxHtmlBytes,
+        maxHtmlBytes: this.effectiveMaxHtmlBytes(principal.sub),
         maxCssBytes: this.config.maxCssBytes,
         maxAssetsPerPage: this.config.maxAssetsPerPage,
         maxAssetsTotalBytes: this.config.maxAssetsTotalBytes,

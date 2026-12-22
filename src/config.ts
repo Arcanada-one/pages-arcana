@@ -25,11 +25,13 @@ const ConfigSchema = z.object({
   permanentRetentionSubjects: z.array(z.string()).default([]),
   paidPermanentStorageSubjects: z.array(z.string()).default([]),
   paidCustomFooterSubjects: z.array(z.string()).default([]),
+  paidExtendedLimitsSubjects: z.array(z.string()).default([]),
   projectHomeUrl: z.string().url().default("https://arcanada.page/"),
   ecosystemUrl: z.string().url().default("https://arcanada.ai/"),
 
   // Pilot default quotas (defaults to validate, not measured capacity)
-  maxHtmlBytes: z.coerce.number().int().positive().default(131072), // 128 KiB
+  maxHtmlBytes: z.coerce.number().int().positive().default(131072), // 128 KiB (free external default)
+  maxHtmlBytesExtended: z.coerce.number().int().positive().default(2 * 1024 * 1024), // 2 MiB (Arcanada internal & paid tiers)
   maxCssBytes: z.coerce.number().int().positive().default(65536), // 64 KiB
   maxAssetsPerPage: z.coerce.number().int().positive().default(8),
   maxAssetsTotalBytes: z.coerce.number().int().positive().default(2097152), // 2 MiB
@@ -97,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   );
   const rawPaidPermanent = parseCsv(env.PAID_PERMANENT_STORAGE_SUBJECTS);
   const rawPaidCustomFooter = parseCsv(env.PAID_CUSTOM_FOOTER_SUBJECTS);
+  const rawPaidExtendedLimits = parseCsv(env.PAID_EXTENDED_LIMITS_SUBJECTS);
 
   const parsed = ConfigSchema.parse({
     apiHost: env.API_HOST,
@@ -117,9 +120,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     permanentRetentionSubjects: rawPermanentRetention,
     paidPermanentStorageSubjects: rawPaidPermanent,
     paidCustomFooterSubjects: rawPaidCustomFooter,
+    paidExtendedLimitsSubjects: rawPaidExtendedLimits,
     projectHomeUrl: env.PROJECT_HOME_URL,
     ecosystemUrl: env.ECOSYSTEM_URL,
     maxHtmlBytes: env.MAX_HTML_BYTES,
+    maxHtmlBytesExtended: env.MAX_HTML_BYTES_EXTENDED,
     maxCssBytes: env.MAX_CSS_BYTES,
     maxAssetsPerPage: env.MAX_ASSETS_PER_PAGE,
     maxAssetsTotalBytes: env.MAX_ASSETS_TOTAL_BYTES,

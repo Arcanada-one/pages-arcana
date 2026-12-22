@@ -274,4 +274,64 @@ describe("PA-16..PA-20: dark-mode Fz7qsK0k fixes, 2-state theme, mandatory/paid 
     expect(store.getPageById(internalPage.id)?.status).toBe("deleted");
     store.close();
   });
+
+  it("PA-25: keeps 128 KiB HTML limit for free external users and grants 2 MiB HTML limit to Arcanada internal & paid accounts", async () => {
+    const { api, store } = buildStack({ PAID_EXTENDED_LIMITS_SUBJECTS: "paid-pro-user" });
+    const freeToken = await mint("external-free-user");
+    const internalToken = await mint("arcanada-internal");
+    const paidToken = await mint("paid-pro-user");
+
+    const freeEnt = (
+      await api.inject({ method: "GET", url: "/api/v1/entitlement", headers: { authorization: `Bearer ${freeToken}` } })
+    ).json();
+    const internalEnt = (
+      await api.inject({ method: "GET", url: "/api/v1/entitlement", headers: { authorization: `Bearer ${internalToken}` } })
+    ).json();
+    const paidEnt = (
+      await api.inject({ method: "GET", url: "/api/v1/entitlement", headers: { authorization: `Bearer ${paidToken}` } })
+    ).json();
+    expect(freeEnt.entitlement.limits.maxHtmlBytes).toBe(131072);
+    expect(internalEnt.entitlement.limits.maxHtmlBytes).toBe(2 * 1024 * 1024);
+    expect(paidEnt.entitlement.limits.maxHtmlBytes).toBe(2 * 1024 * 1024);
+
+    const bigHtml = `<p>${"a".repeat(300_000)}</p>`; // ~300 KB (> 128 KiB, < 2 MiB)
+    const tooBigHtml = `<p>${"a".repeat(2 * 1024 * 1024 + 100)}</p>`; // > 2 MiB
+
+    // Free external user rejected at 128 KiB
+    const freeRes = await api.inject({
+      method: "POST",
+      url: "/api/v1/pages",
+      headers: { authorization: `Bearer ${freeToken}` },
+      payload: { title: "Too Big Free", archetype: "report", html: bigHtml, css: "" }
+    });
+    expect(freeRes.statusCode).toBe(413);
+    expect(freeRes.json().error).toBe("QUOTA_HTML_TOO_LARGE");
+
+    // Arcanada internal & paid users succeed on 300 KB create + update, and cap at 2 MiB
+    for (const tok of [internalToken, paidToken]) {
+      const created = await api.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${tok}` },
+        payload: { title: "Large Report", archetype: "report", html: bigHtml, css: "" }
+      });
+      expect(created.statusCode).toBe(201);
+      const updated = await api.inject({
+        method: "PUT",
+        url: `/api/v1/pages/${created.json().id}`,
+        headers: { authorization: `Bearer ${tok}` },
+        payload: { html: bigHtml + "<p>v2</p>" }
+      });
+      expect(updated.statusCode).toBe(200);
+      const overCap = await api.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${tok}` },
+        payload: { title: "Over 2 MiB", archetype: "report", html: tooBigHtml, css: "" }
+      });
+      expect(overCap.statusCode).toBe(413);
+      expect(overCap.json().error).toBe("QUOTA_HTML_TOO_LARGE");
+    }
+    store.close();
+  });
 });

@@ -705,7 +705,8 @@ ${alternateBlock}
       html: body.html,
       css: body.css,
       ttlDays: body.ttlDays,
-      permanent
+      permanent,
+      maxHtmlBytes: entitlement.limits.maxHtmlBytes
     });
     metrics.inc("pages_created");
     securityEvent(request, "page_created", { sub: principal.sub, pageId: page.id });
@@ -743,10 +744,12 @@ ${alternateBlock}
       entitlementResolver.requirePermanentStorage(principal);
     }
     assertRenderableContent({ html: body.html, css: body.css });
+    const entitlement = entitlementResolver.resolve(principal);
     const updated = store.updatePage({
       pageId: request.params.pageId,
       ownerSub: principal.sub,
-      ...body
+      ...body,
+      maxHtmlBytes: entitlement.limits.maxHtmlBytes
     });
     const updatedAssets = store.listAssetsForPage(updated.id);
     metrics.inc("pages_updated");

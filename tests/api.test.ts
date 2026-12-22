@@ -167,7 +167,7 @@ describe("PA-03 Page and asset API, quotas, private default, revocable unlisted 
       method: "POST",
       url: "/api/v1/pages",
       headers: { authorization: `Bearer ${tokenA}` },
-      payload: { title: "Too Big HTML", html: "a".repeat(131073), css: "" }
+      payload: { title: "Too Big HTML", html: "a".repeat(2 * 1024 * 1024 + 1), css: "" }
     });
     expect(bigHtml.statusCode).toBe(413);
     expect(bigHtml.json().error).toBe("QUOTA_HTML_TOO_LARGE");
