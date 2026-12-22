@@ -181,6 +181,15 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
     // PA-16: dark/light overrides cover p/li/h* backgrounds and Fz7qsK0k callout/marked classes
     expect(THEME_SWITCHER_STYLES).toContain(".take, .ask,");
     expect(THEME_SWITCHER_STYLES).toContain("tr.marked");
+    // PA-24: Xar3lsE4 tooltip, heatmap, tip-trig heading, and semantic CSS var overrides in both Dark & Light
+    expect(THEME_SWITCHER_STYLES).toContain("--tip-bg: #1e293b !important;");
+    expect(THEME_SWITCHER_STYLES).toContain("--tip-bg: #0f172a !important;");
+    expect(THEME_SWITCHER_STYLES).toContain("--hm-hi-bg: #d6f5e3 !important;");
+    expect(THEME_SWITCHER_STYLES).toContain("--hm-md-bg: #fef3c7 !important;");
+    expect(THEME_SWITCHER_STYLES).toContain("--hm-lo-bg: #fde8e8 !important;");
+    expect(THEME_SWITCHER_STYLES).toContain("a.tip-trig");
+    expect(THEME_SWITCHER_STYLES).toContain(":is(.tip-pop, .tooltip,");
+    expect(THEME_SWITCHER_STYLES).toContain(":not(span).tip");
   });
 
   it("renders pure-CSS theme controls on both /:shortCode and /p/:pageId for an NhUN0k3J-modeled light report with zero JS and no footer", async () => {

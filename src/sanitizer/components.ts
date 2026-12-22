@@ -322,6 +322,31 @@ body:has(> #pa-theme-dark:checked) {
   --on-mid: #ffffff !important;
   --on-neg1: #ffffff !important;
   --on-neg2: #0b0f17 !important;
+  --surf2: #1e2430 !important;
+  --svg-bg: #12161f !important;
+  --svg-grid: #263042 !important;
+  --svg-axis: #64748b !important;
+  --s2: #3fb950 !important;
+  --c-warn: #f0b429 !important;
+  --c-bad: #f47067 !important;
+  --tip-bg: #1e293b !important;
+  --tip-tx: #f8fafc !important;
+  --tip-bd: #475569 !important;
+  --banner-bg: #241c09 !important;
+  --banner-bd: #9e6a03 !important;
+  --banner-tx: #f6d58b !important;
+  --sweet-bg: #122236 !important;
+  --sweet-bd: #388bfd !important;
+  --badge-ok-bg: #122d1e !important;
+  --badge-ok-tx: #56d364 !important;
+  --badge-dom-bg: #21252b !important;
+  --badge-dom-tx: #94a3b8 !important;
+  --hm-hi-bg: #123322 !important;
+  --hm-hi-tx: #7ee787 !important;
+  --hm-md-bg: #332609 !important;
+  --hm-md-tx: #f2cc60 !important;
+  --hm-lo-bg: #381618 !important;
+  --hm-lo-tx: #ff938a !important;
 }
 #pa-theme-dark:checked ~ .pa-user-frame > .pa-user,
 #pa-theme-dark:checked ~ .pa-user-frame .pa-root {
@@ -333,8 +358,8 @@ body:has(> #pa-theme-dark:checked) {
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(
   main, header, footer, nav, section, article,
   p, ul, ol, li, dl, dt, dd,
-  div:has(*):not(:has(> :only-child:empty[style*="width"])):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb):not(.tr):not(.fl),
-  div:not(:empty):not(:has(*)):not([style*="width"]):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb > div):not(.tr):not(.fl):not(.p1):not(.p2):not(.n1):not(.n2):not(.md):not(.em)
+  div:has(*):not(:has(> :only-child:empty[style*="width"])):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb):not(.tr):not(.fl):not(.sseg):not(.p-dot):not(.vbar),
+  div:not(:empty):not(:has(*)):not([style*="width"]):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb > div):not(.tr):not(.fl):not(.p1):not(.p2):not(.n1):not(.n2):not(.md):not(.em):not(.sseg):not(.p-dot):not(.vbar)
 ) {
   background-color: transparent !important;
   background-image: none !important;
@@ -345,7 +370,7 @@ body:has(> #pa-theme-dark:checked) {
   aside, details, figure, blockquote,
   .pa-metric, .pa-callout, .pa-bar-chart,
   .card, .kpi, .panel, .box, .tile, .callout, .alert, .banner, .well, .surface, .sheet, .modal, .stat, .summary, .widget, .lang-sw,
-  .take, .ask, .highlight, .notice, .tip, .info, .warn, .warning, .matrix,
+  .take, .ask, .highlight, .notice, :not(span).tip, .info, .warn, .warning, .matrix,
   [class$="-card" i], [class*="-card " i], [class^="card-" i],
   [class$="-panel" i], [class$="-box" i], [class$="-tile" i], [class$="-callout" i], [class$="-alert" i], [class$="-banner" i]
 ) {
@@ -390,7 +415,7 @@ body:has(> #pa-theme-dark:checked) {
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(p, li, dd, em, i, u, s, abbr, time) {
   color: #dbe4f0 !important;
 }
-#pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(span:not(:empty):not(.pa-badge):not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="act" i]):not([class*="btn" i]):not([class*="tone-" i]):not(.sw)) {
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :where(span:not(:empty):not(.pa-badge):not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="act" i]):not([class*="btn" i]):not([class*="tone-" i]):not(.sw):not(.hm-hi):not(.hm-md):not(.hm-lo):not(.b-ok):not(.b-dom):not(.d-pos):not(.d-neg):not(.d-neu):not(.tip-pop):not(.qi):not([class*="tooltip" i])) {
   color: inherit !important;
 }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(.sub, .subtitle, .muted, .meta, .secondary, .caption, .hint, .sources, .eyebrow, .index, small, figcaption, .pa-metric-label, .pa-milestone-date, .pa-tone-neutral, .kpi .l, .kpi .n, .pick .k),
@@ -450,6 +475,26 @@ body:has(> #pa-theme-dark:checked) {
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user .pa-badge.pa-badge-success { background-color: #052e16 !important; color: #86efac !important; }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user .pa-badge.pa-badge-warning { background-color: #451a03 !important; color: #fde68a !important; }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user .pa-badge.pa-badge-danger { background-color: #450a0a !important; color: #fca5a5 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user a.tip-trig,
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user a.tip-trig:hover {
+  color: inherit !important;
+  text-decoration: none !important;
+}
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(.tip-pop, .tooltip, [role="tooltip"], [class*="tooltip" i]) {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #475569 !important;
+}
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .hm-hi { background-color: #123322 !important; color: #7ee787 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .hm-md { background-color: #332609 !important; color: #f2cc60 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .hm-lo { background-color: #381618 !important; color: #ff938a !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .b-ok { background-color: #122d1e !important; color: #56d364 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .b-dom { background-color: #21252b !important; color: #cbd5e1 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .d-pos { color: #3fb950 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .d-neg { color: #f47067 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .d-neu { color: #94a3b8 !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user :is(.kpi.hl, tr.sweet, tr.sweet td) { background-color: #122236 !important; border-color: #388bfd !important; }
+#pa-theme-dark:checked ~ .pa-user-frame .pa-user .banner { background-color: #241c09 !important; border-color: #9e6a03 !important; color: #f6d58b !important; }
 #pa-theme-dark:checked ~ .pa-user-frame .pa-user img {
   background-color: transparent !important;
   filter: none !important;
@@ -527,6 +572,31 @@ body:has(> #pa-theme-light:checked) {
   --on-mid: #0b0b0b !important;
   --on-neg1: #0b0b0b !important;
   --on-neg2: #ffffff !important;
+  --surf2: #f0f3f7 !important;
+  --svg-bg: #fbfcfe !important;
+  --svg-grid: #e2e8f0 !important;
+  --svg-axis: #94a3b8 !important;
+  --s2: #0e9f6e !important;
+  --c-warn: #d97706 !important;
+  --c-bad: #c8302f !important;
+  --tip-bg: #0f172a !important;
+  --tip-tx: #f8fafc !important;
+  --tip-bd: #334155 !important;
+  --banner-bg: #fff8e6 !important;
+  --banner-bd: #f0b429 !important;
+  --banner-tx: #5c3d00 !important;
+  --sweet-bg: #eef6ff !important;
+  --sweet-bd: #257de0 !important;
+  --badge-ok-bg: #e6f6ec !important;
+  --badge-ok-tx: #12613a !important;
+  --badge-dom-bg: #f1f3f5 !important;
+  --badge-dom-tx: #475569 !important;
+  --hm-hi-bg: #d6f5e3 !important;
+  --hm-hi-tx: #0d5432 !important;
+  --hm-md-bg: #fef3c7 !important;
+  --hm-md-tx: #7c4700 !important;
+  --hm-lo-bg: #fde8e8 !important;
+  --hm-lo-tx: #8a1c1c !important;
 }
 #pa-theme-light:checked ~ .pa-user-frame > .pa-user,
 #pa-theme-light:checked ~ .pa-user-frame .pa-root {
@@ -538,8 +608,8 @@ body:has(> #pa-theme-light:checked) {
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :where(
   main, header, footer, nav, section, article,
   p, ul, ol, li, dl, dt, dd,
-  div:has(*):not(:has(> :only-child:empty[style*="width"])):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb):not(.tr):not(.fl),
-  div:not(:empty):not(:has(*)):not([style*="width"]):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb > div):not(.tr):not(.fl):not(.p1):not(.p2):not(.n1):not(.n2):not(.md):not(.em)
+  div:has(*):not(:has(> :only-child:empty[style*="width"])):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb):not(.tr):not(.fl):not(.sseg):not(.p-dot):not(.vbar),
+  div:not(:empty):not(:has(*)):not([style*="width"]):not(.pa-bar-track):not(.pa-bar-fill):not([class*="bar" i]):not([class*="fill" i]):not([class*="track" i]):not([class*="swatch" i]):not([class*="dot" i]):not([class*="progress" i]):not([class*="meter" i]):not(.sb > div):not(.tr):not(.fl):not(.p1):not(.p2):not(.n1):not(.n2):not(.md):not(.em):not(.sseg):not(.p-dot):not(.vbar)
 ) {
   background-color: transparent !important;
   background-image: none !important;
@@ -550,7 +620,7 @@ body:has(> #pa-theme-light:checked) {
   aside, details, figure, blockquote,
   .pa-metric, .pa-callout, .pa-bar-chart,
   .card, .kpi, .panel, .box, .tile, .callout, .alert, .banner, .well, .surface, .sheet, .modal, .stat, .summary, .widget, .lang-sw,
-  .take, .ask, .highlight, .notice, .tip, .info, .warn, .warning, .matrix,
+  .take, .ask, .highlight, .notice, :not(span).tip, .info, .warn, .warning, .matrix,
   [class$="-card" i], [class*="-card " i], [class^="card-" i],
   [class$="-panel" i], [class$="-box" i], [class$="-tile" i], [class$="-callout" i], [class$="-alert" i], [class$="-banner" i]
 ) {
@@ -595,7 +665,7 @@ body:has(> #pa-theme-light:checked) {
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :where(p, li, dd, em, i, u, s, abbr, time) {
   color: #1e293b !important;
 }
-#pa-theme-light:checked ~ .pa-user-frame .pa-user :where(span:not(:empty):not(.pa-badge):not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="act" i]):not([class*="btn" i]):not([class*="tone-" i]):not(.sw)) {
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :where(span:not(:empty):not(.pa-badge):not([class*="badge" i]):not([class*="pill" i]):not([class*="tag" i]):not([class*="chip" i]):not([class*="act" i]):not([class*="btn" i]):not([class*="tone-" i]):not(.sw):not(.hm-hi):not(.hm-md):not(.hm-lo):not(.b-ok):not(.b-dom):not(.d-pos):not(.d-neg):not(.d-neu):not(.tip-pop):not(.qi):not([class*="tooltip" i])) {
   color: inherit !important;
 }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user :is(.sub, .subtitle, .muted, .meta, .secondary, .caption, .hint, .sources, .eyebrow, .index, small, figcaption, .pa-metric-label, .pa-milestone-date, .pa-tone-neutral, .kpi .l, .kpi .n, .pick .k),
@@ -655,6 +725,26 @@ body:has(> #pa-theme-light:checked) {
 #pa-theme-light:checked ~ .pa-user-frame .pa-user .pa-badge.pa-badge-success { background-color: #dcfce7 !important; color: #166534 !important; }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user .pa-badge.pa-badge-warning { background-color: #fef3c7 !important; color: #92400e !important; }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user .pa-badge.pa-badge-danger { background-color: #fee2e2 !important; color: #991b1b !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user a.tip-trig,
+#pa-theme-light:checked ~ .pa-user-frame .pa-user a.tip-trig:hover {
+  color: inherit !important;
+  text-decoration: none !important;
+}
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(.tip-pop, .tooltip, [role="tooltip"], [class*="tooltip" i]) {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .hm-hi { background-color: #d6f5e3 !important; color: #0d5432 !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .hm-md { background-color: #fef3c7 !important; color: #7c4700 !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .hm-lo { background-color: #fde8e8 !important; color: #8a1c1c !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .b-ok { background-color: #e6f6ec !important; color: #12613a !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .b-dom { background-color: #f1f3f5 !important; color: #475569 !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .d-pos { color: #0e9f6e !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .d-neg { color: #c8302f !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .d-neu { color: #475569 !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user :is(.kpi.hl, tr.sweet, tr.sweet td) { background-color: #eef6ff !important; border-color: #257de0 !important; }
+#pa-theme-light:checked ~ .pa-user-frame .pa-user .banner { background-color: #fff8e6 !important; border-color: #f0b429 !important; color: #5c3d00 !important; }
 #pa-theme-light:checked ~ .pa-user-frame .pa-user img {
   background-color: transparent !important;
   filter: none !important;
