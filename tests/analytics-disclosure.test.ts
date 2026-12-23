@@ -193,7 +193,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingEn.body).toContain('<link rel="stylesheet" href="/landing.css">');
     expect(landingEn.body).toContain('<script src="/site-ui.js"></script>');
     expect(landingEn.body).not.toContain("<style>");
-    expect(landingEn.body).toContain("https://www.googletagmanager.com/gtag/js?id=G-T6YF9YN75K");
+    expect(landingEn.body).not.toContain("googletagmanager.com");
     expect(landingEn.body).toContain('<script defer src="/ga-init.js"></script>');
     expect(landingEn.body).toContain('<meta name="google-site-verification" content="gsc-verify-token-example">');
     expect(landingEn.body).not.toContain("top-secret-mp-key-never-leak");

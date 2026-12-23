@@ -179,6 +179,12 @@ interface LandingCopy {
   disclosureHeading: string;
   disclosureBodyHtml: string;
   declineLabel: string;
+  consentHeading: string;
+  consentBody: string;
+  consentAccept: string;
+  consentReject: string;
+  consentSettings: string;
+  consentError: string;
   footerTagline: string;
   footerSlogan: string;
   footerLinksHeading: string;
@@ -335,7 +341,13 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     footerBetaNote: "Free beta is active for registered Arcanada accounts.",
     footerNotice:
       "No privacy or confidentiality: analytics (including Google Analytics) and platform content processing apply to all pages, including unlisted and contact-shared pages.",
-    footerDeclineLabel: "Decline and leave"
+    footerDeclineLabel: "Decline and leave",
+    consentHeading: "Google Analytics",
+    consentBody: "May we measure visits to this website with Google Analytics? Google receives nothing from this page unless you accept. This choice does not cover the server-side visit counting of published pages.",
+    consentAccept: "Accept analytics",
+    consentReject: "Reject analytics",
+    consentSettings: "Analytics settings",
+    consentError: "Your choice could not be saved. Block Google in your browser or clear the data stored for this site."
   },
   ru: {
     htmlLang: "ru",
@@ -480,7 +492,13 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     footerBetaNote: "Бесплатная бета доступна для зарегистрированных аккаунтов Arcanada.",
     footerNotice:
       "Без приватности и конфиденциальности: аналитика (включая Google Analytics) и обработка контента платформой применяются ко всем страницам, включая доступные только по ссылке и расшаренные контактам.",
-    footerDeclineLabel: "Отказаться и уйти"
+    footerDeclineLabel: "Отказаться и уйти",
+    consentHeading: "Google Analytics",
+    consentBody: "Разрешить измерять посещения этого сайта с помощью Google Analytics? Без вашего согласия эта страница ничего не передаёт Google. Этот выбор не относится к серверному учёту посещений опубликованных страниц.",
+    consentAccept: "Разрешить аналитику",
+    consentReject: "Отклонить аналитику",
+    consentSettings: "Настройки аналитики",
+    consentError: "Не удалось сохранить выбор. Заблокируйте Google в браузере или очистите данные этого сайта."
   },
   "zh-Hans": {
     htmlLang: "zh-Hans",
@@ -622,7 +640,13 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     footerBetaNote: "已注册的 Arcanada 账号可使用免费公测版。",
     footerNotice:
       "无隐私或保密性保障：访问分析（包括 Google Analytics）与平台内容处理适用于所有页面，含不公开链接分享页与联系人分享页。",
-    footerDeclineLabel: "拒绝并离开"
+    footerDeclineLabel: "拒绝并离开",
+    consentHeading: "Google Analytics",
+    consentBody: "是否允许我们使用 Google Analytics 统计本网站的访问情况？在您同意之前，本页面不会向 Google 发送任何数据。此选择不影响对已发布页面的服务器端访问统计。",
+    consentAccept: "接受分析",
+    consentReject: "拒绝分析",
+    consentSettings: "分析设置",
+    consentError: "无法保存您的选择。请在浏览器中屏蔽 Google，或清除本网站存储的数据。"
   }
 };
 
@@ -683,8 +707,25 @@ export function buildLandingHtml(config: AppConfig, lang: SupportedLang): string
   const badgeText = config.publicBetaUploadsEnabled ? copy.badgeBeta : copy.badgePilot;
   const statusNote = config.publicBetaUploadsEnabled ? copy.footerBetaNote : copy.footerPilotNote;
 
-  const ga4Tag = config.ga4MeasurementId
-    ? `  <script async src="https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(config.ga4MeasurementId)}"></script>\n  <script defer src="/ga-init.js"></script>\n`
+  // No Google tag in the HTML: /ga-init.js loads it only after the visitor accepts.
+  const ga4Tag = config.ga4MeasurementId ? `  <script defer src="/ga-init.js"></script>\n` : "";
+  const consentSettings = config.ga4MeasurementId
+    ? `\n        <button type="button" class="consent-settings" id="analytics-consent-settings" hidden>${escapeHtml(copy.consentSettings)}</button>`
+    : "";
+  const consentPanel = config.ga4MeasurementId
+    ? `\n\n  <section class="consent-panel" id="analytics-consent-panel" aria-labelledby="analytics-consent-heading" tabindex="-1" hidden>
+    <div class="container consent-inner">
+      <div class="consent-text">
+        <h2 id="analytics-consent-heading">${escapeHtml(copy.consentHeading)}</h2>
+        <p>${escapeHtml(copy.consentBody)}</p>
+        <p class="consent-error" id="analytics-consent-error" role="alert" hidden>${escapeHtml(copy.consentError)}</p>
+      </div>
+      <div class="consent-actions">
+        <button type="button" class="consent-btn" id="analytics-consent-accept">${escapeHtml(copy.consentAccept)}</button>
+        <button type="button" class="consent-btn" id="analytics-consent-reject">${escapeHtml(copy.consentReject)}</button>
+      </div>
+    </div>
+  </section>`
     : "";
   const gscMeta = config.gscVerificationToken
     ? `  <meta name="google-site-verification" content="${escapeHtml(config.gscVerificationToken)}">\n`
@@ -1001,10 +1042,10 @@ ${limitsHtml}
         <span class="footer-status-badge"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(badgeText)}</span>
         <p class="footer-note">${escapeHtml(statusNote)}</p>
         <p class="footer-note">${escapeHtml(copy.footerNotice)}</p>
-        <a class="footer-decline-link" href="/decline">${escapeHtml(copy.footerDeclineLabel)}</a>
+        <a class="footer-decline-link" href="/decline">${escapeHtml(copy.footerDeclineLabel)}</a>${consentSettings}
       </div>
     </div>
-  </footer>
+  </footer>${consentPanel}
 </body>
 </html>`;
 }

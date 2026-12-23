@@ -1111,6 +1111,99 @@ h3 {
   color: var(--text-primary);
 }
 
+/* Analytics consent: sticks to the bottom edge without covering the end of the page */
+.consent-panel {
+  position: sticky;
+  bottom: 0;
+  z-index: 60;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  padding-block: 14px;
+}
+
+.consent-panel[hidden],
+.consent-settings[hidden],
+.consent-error[hidden] {
+  display: none;
+}
+
+.consent-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.consent-text {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.consent-text h2 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.consent-text p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.consent-text .consent-error {
+  margin-top: 6px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Accept and reject carry the same weight on purpose. */
+.consent-btn {
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: var(--btn-secondary-bg);
+  border: 1px solid var(--btn-secondary-border);
+  color: var(--btn-secondary-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.consent-btn:hover {
+  background: var(--btn-secondary-hover);
+}
+
+.consent-settings {
+  display: block;
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.consent-settings:hover {
+  color: var(--text-primary);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
   .hero-grid,

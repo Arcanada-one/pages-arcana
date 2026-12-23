@@ -30,6 +30,7 @@ import {
   SUPPORTED_LANGS
 } from "./landing.js";
 import { buildLandingCss } from "./landing-styles.js";
+import { buildAnalyticsConsentScript } from "./analytics-consent.js";
 
 export interface CachePurgeNotifier {
   purgePage(pageId: string, oldEpoch: number): void | Promise<void>;
@@ -559,13 +560,13 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     return buildSiteUiScript();
   });
 
-  // First-party GA4 bootstrap script (avoids 'unsafe-inline' in landing CSP)
+  // First-party analytics consent script (avoids 'unsafe-inline' in landing CSP)
   app.get("/ga-init.js", async (_request, reply) => {
     if (!config.ga4MeasurementId) {
       return reply.code(404).send("Not configured");
     }
     reply.type("application/javascript; charset=utf-8");
-    return `window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag("js",new Date());gtag("config",${JSON.stringify(config.ga4MeasurementId)});\n`;
+    return buildAnalyticsConsentScript(config.ga4MeasurementId);
   });
 
   // Explicit Decline / Refuse redirect (works with zero JS)
