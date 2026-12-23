@@ -276,4 +276,13 @@ describe("landing analytics consent", () => {
     const own = boot({ saved: "accepted", referrer: "https://arcanada.page/ru/?token=s3cret&utm_medium=m" });
     expect(own.config()?.page_referrer).toBe("https://arcanada.page/ru/?utm_medium=m");
   });
+
+  it.each(["/bQ2Jm6Mt", "/bQ2Jm6Mt?utm_source=x", "/p/pg_secret", "/a/bQ2Jm6Mt/3/as_1", "/v/sharetoken", "/en/x"])(
+    "never names a published page (%s) as the referrer",
+    (path) => {
+      const page = boot({ saved: "accepted", referrer: `https://arcanada.page${path}` });
+      expect(page.config()?.page_referrer).toBe("https://arcanada.page/");
+      expect(JSON.stringify(page.commands())).not.toMatch(/bQ2Jm6Mt|pg_secret|sharetoken/);
+    }
+  );
 });

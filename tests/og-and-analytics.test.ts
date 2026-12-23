@@ -10,7 +10,7 @@ import { PilotMetrics } from "../src/storage/metrics.js";
 import { RenderCache } from "../src/renderer/cache.js";
 import { createApiApp } from "../src/api/app.js";
 import { createRendererApp } from "../src/renderer/app.js";
-import { Ga4MeasurementProtocolTracker, isBotUserAgent } from "../src/analytics/ga4-mp.js";
+import { isBotUserAgent } from "../src/analytics/bot-user-agent.js";
 
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -173,14 +173,8 @@ describe("PA-21..PA-23: footer copy, Open Graph / Telegram previews, GA4 bot fil
     });
     const metrics = new PilotMetrics();
     const cache = new RenderCache(100);
-    const sent: Array<Record<string, unknown>> = [];
-    const tracker = new Ga4MeasurementProtocolTracker(config, metrics, (async (_url, init) => {
-      sent.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-      return new Response(null, { status: 204 });
-    }) as typeof fetch);
-
     const api = createApiApp({ config, store, verifier, metrics, cachePurger: cache });
-    const renderer = createRendererApp({ config, store, verifier, metrics, cache, analytics: tracker });
+    const renderer = createRendererApp({ config, store, verifier, metrics, cache });
     const token = await mint("arcanada-internal");
 
     const page = (
@@ -200,28 +194,20 @@ describe("PA-21..PA-23: footer copy, Open Graph / Telegram previews, GA4 bot fil
       })
     ).json();
 
-    // Bot hit -> ignored by both viewCount and GA4
+    // Bot hit -> ignored by viewCount
     await renderer.inject({
       method: "GET",
       url: `/${shared.shortCode}`,
       headers: { "user-agent": "TelegramBot (like TwitterBot)" }
     });
-    // Human hit -> counted + referrer/country passed to GA4 (query stripped from referrer)
+    // Human hit -> counted
     await renderer.inject({
       method: "GET",
       url: `/${shared.shortCode}`,
       headers: {
-        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0",
-        referer: "https://t.me/arcanada_channel/42?secret=drop",
-        "cf-ipcountry": "TR"
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
       }
     });
-
-    await new Promise((r) => setTimeout(r, 20));
-    expect(sent).toHaveLength(1);
-    const params = (sent[0]!.events as Array<{ params: Record<string, unknown> }>)[0]!.params;
-    expect(params.page_referrer).toBe("https://t.me/arcanada_channel/42");
-    expect(params.visitor_country).toBe("TR");
 
     const meta = (
       await api.inject({

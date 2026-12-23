@@ -22,7 +22,7 @@ import {
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
 import { sanitizeHtml } from "../sanitizer/html-sanitizer.js";
 import { RenderCache } from "./cache.js";
-import { Ga4MeasurementProtocolTracker, isBotUserAgent, type AnalyticsTracker } from "../analytics/ga4-mp.js";
+import { isBotUserAgent } from "../analytics/bot-user-agent.js";
 import { extractMetaDescription, getDefaultOgImagePng } from "../sanitizer/og-image.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
 
@@ -32,7 +32,6 @@ export interface RendererAppDependencies {
   verifier: AuthArcanaVerifier;
   metrics: PilotMetrics;
   cache: RenderCache;
-  analytics?: AnalyticsTracker;
   /** Fastify logger options (server.ts passes the redacting pino setup); tests default to no logger. */
   logger?: FastifyServerOptions["logger"];
 }
@@ -172,7 +171,6 @@ ${footerHtml}
 
 export function createRendererApp(deps: RendererAppDependencies): FastifyInstance {
   const { config, store, verifier, metrics, cache } = deps;
-  const analytics: AnalyticsTracker = deps.analytics ?? new Ga4MeasurementProtocolTracker(config, metrics);
   const entitlementResolver = new EntitlementResolver(config);
   const rendererOrigin = new URL(config.rendererOrigin).origin;
   const resolveFooterOptions = (ownerSub: string): PlatformFooterOptions => {
@@ -250,8 +248,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
       role: "renderer",
       version: SERVICE_VERSION,
       commit: BUILD_COMMIT,
-      origin: rendererOrigin,
-      ga4MeasurementProtocolConfigured: analytics.isConfigured()
+      origin: rendererOrigin
     };
   });
 
@@ -317,21 +314,11 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
 
     metrics.observeRenderLatency(performance.now() - start);
     const userAgent = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"] : "";
-    const pageReferrer = typeof request.headers["referer"] === "string" ? request.headers["referer"] : undefined;
-    const visitorCountry = typeof request.headers["cf-ipcountry"] === "string" ? request.headers["cf-ipcountry"] : undefined;
-    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${userAgent}`;
+    // First-party counter only: the link is a secret and there is no consent signal here,
+    // so page views are never reported to a third party.
     if (!isBotUserAgent(userAgent)) {
       store.incrementViewCount(page.id);
     }
-    void analytics.trackPageView({
-      pageLocation: `${rendererOrigin}/${page.shortCode}`,
-      pageTitle: page.title,
-      visibility: "unlisted",
-      clientHint,
-      userAgent,
-      pageReferrer,
-      visitorCountry
-    });
     reply.header("ETag", cached.etag);
     reply.header("X-Pages-Revocation-Epoch", String(page.revocationEpoch));
     reply.header("X-Cache-Tag", `page:${page.id}:epoch:${page.revocationEpoch}`);
@@ -440,13 +427,6 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     const assets = store.listAssetsForPage(page.id);
     const html = compileIsolatedDocument(page, assets, "private", resolveFooterOptions(page.ownerSub), rendererOrigin);
     metrics.observeRenderLatency(performance.now() - start);
-    const clientHint = `${request.headers["x-forwarded-for"] ?? request.ip ?? ""}|${request.headers["user-agent"] ?? ""}`;
-    void analytics.trackPageView({
-      pageLocation: `${rendererOrigin}/p/${page.id}`,
-      pageTitle: page.title,
-      visibility: "private",
-      clientHint
-    });
     reply.header("Cache-Control", "private, no-store, max-age=0, must-revalidate");
     reply.header("Vary", "Authorization");
     reply.type("text/html; charset=utf-8");

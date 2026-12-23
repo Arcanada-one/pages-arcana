@@ -2,9 +2,10 @@
  * First-party analytics consent script, served at /ga-init.js.
  *
  * Nothing is requested from Google until the visitor accepts. After acceptance the
- * address sent to Google keeps only utm_* query parameters and no fragment. The
- * choice is kept in localStorage and can be changed from the footer. If a rejection
- * cannot be stored, the script fails closed.
+ * address sent to Google keeps only utm_* query parameters and no fragment, and a
+ * referrer on this site is named only if it is a landing page: any other path can be
+ * the secret link of a published page. The choice is kept in localStorage and can be
+ * changed from the footer. If a rejection cannot be stored, the script fails closed.
  */
 export function buildAnalyticsConsentScript(measurementId: string): string {
   return `(function () {
@@ -35,11 +36,15 @@ export function buildAnalyticsConsentScript(measurementId: string): string {
   var started = false;
   var reopened = false;
 
-  function cleanUrl(raw, originOnlyIfForeign) {
+  function isLandingPath(path) {
+    return /^\\/(?:(?:en|ru|zh-Hans)\\/?)?$/.test(path);
+  }
+
+  function cleanUrl(raw, isReferrer) {
     try {
       var url = new URL(raw);
       if (url.protocol !== "https:" && url.protocol !== "http:") return "";
-      if (originOnlyIfForeign && url.origin !== window.location.origin) return url.origin + "/";
+      if (isReferrer && (url.origin !== window.location.origin || !isLandingPath(url.pathname))) return url.origin + "/";
       var kept = new URLSearchParams();
       url.searchParams.forEach(function (value, name) {
         if (name.indexOf("utm_") === 0) kept.append(name, value);

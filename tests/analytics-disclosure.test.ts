@@ -10,9 +10,8 @@ import { PilotMetrics } from "../src/storage/metrics.js";
 import { RenderCache } from "../src/renderer/cache.js";
 import { createApiApp } from "../src/api/app.js";
 import { createRendererApp } from "../src/renderer/app.js";
-import { Ga4MeasurementProtocolTracker, type PageViewPayload } from "../src/analytics/ga4-mp.js";
 
-describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-Privacy Disclosure, Decline redirect, and zero-JS renderer MP tracking", () => {
+describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-Privacy Disclosure, Decline redirect, and zero-JS renderer", () => {
   let tmpDir: string;
   let privateKey: KeyLike;
   let localJwks: JSONWebKeySet;
@@ -242,6 +241,9 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingEn.body).toContain("complete absence of privacy and confidentiality");
     expect(landingEn.body).toContain("Google Analytics");
     expect(landingEn.body).toContain("contacts/friends");
+    expect(landingEn.body).toContain("views of published pages are counted by the platform itself and are not sent to Google");
+    expect(landingEn.body).toContain("Published pages send nothing to Google Analytics.");
+    expect(landingEn.body).toContain("Views of published pages are counted by our own server and are not sent to Google.");
     expect(landingEn.body).toContain('href="/decline">Decline and leave</a>');
     expect(landingEn.body).not.toMatch(/[А-Яа-яЁё]/);
 
@@ -262,6 +264,9 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingRu.body).toContain('href="https://arcanada.ai/ru/ecosystem/pages-arcana"');
     expect(landingRu.body).toContain("полным отсутствием приватности и конфиденциальности");
     expect(landingRu.body).toContain("контактами/друзьями");
+    expect(landingRu.body).toContain("просмотры опубликованных страниц считает сама платформа и не передаёт их Google");
+    expect(landingRu.body).toContain("Опубликованные страницы ничего не передают в Google Analytics.");
+    expect(landingRu.body).toContain("Просмотры опубликованных страниц считает наш собственный сервер и не передаёт их Google.");
     expect(landingRu.body).toContain('href="/decline">Отказаться и уйти</a>');
     expect(landingRu.body).not.toContain("complete absence of privacy and confidentiality");
     expect(landingRu.body).not.toContain("Decline and leave");
@@ -280,6 +285,9 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(landingZh.body).toContain("每一个人的生命都至关重要");
     expect(landingZh.body).toContain('href="https://arcanada.ai/zh-Hans/ecosystem/pages-arcana"');
     expect(landingZh.body).toContain("完全不提供隐私与保密性保障");
+    expect(landingZh.body).toContain("已发布页面的浏览量由平台自行统计，不会发送给 Google");
+    expect(landingZh.body).toContain("已发布页面不会向 Google Analytics 发送任何数据。");
+    expect(landingZh.body).toContain("已发布页面的浏览量由我们自己的服务器统计，不会发送给 Google。");
     expect(landingZh.body).toContain('href="/decline">拒绝并离开</a>');
     expect(landingZh.body).not.toMatch(/[А-Яа-яЁё]/);
     expect(landingZh.body).not.toContain("complete absence of privacy and confidentiality");
@@ -336,7 +344,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(sitemap.body).not.toContain("<loc>https://arcanada.page/</loc>");
   });
 
-  it("preserves zero-JS sandbox on rendered pages, emits X-Robots-Tag noindex/nofollow, shows compact EN/RU notice, and tracks via server-side GA4 MP", async () => {
+  it("preserves zero-JS sandbox on rendered pages, emits X-Robots-Tag noindex/nofollow, and reports no analytics sender on /ready", async () => {
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "ren-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
@@ -355,24 +363,8 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     });
     const metrics = new PilotMetrics();
     const cache = new RenderCache(100);
-    const tracked: PageViewPayload[] = [];
     const api = createApiApp({ config, store, verifier, metrics, cachePurger: cache });
-    const renderer = createRendererApp({
-      config,
-      store,
-      verifier,
-      metrics,
-      cache,
-      analytics: {
-        isConfigured() {
-          return true;
-        },
-        async trackPageView(payload) {
-          tracked.push(payload);
-          return true;
-        }
-      }
-    });
+    const renderer = createRendererApp({ config, store, verifier, metrics, cache });
 
     const ownerToken = await mint("pilot-owner", "pages:read pages:write pages:share");
     const created = (
@@ -394,36 +386,12 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
 
     const sharePath = new URL(shared.links.unlisted).pathname;
 
-    // Unlisted (cache miss + cache hit) and private preview MUST all trigger server-side GA4 MP
     const view1 = await renderer.inject({ method: "GET", url: sharePath });
-    const view2 = await renderer.inject({ method: "GET", url: sharePath });
-    const priv = await renderer.inject({
-      method: "GET",
-      url: `/p/${created.id}`,
-      headers: { authorization: `Bearer ${ownerToken}` }
-    });
     expect(view1.statusCode).toBe(200);
-    expect(view2.statusCode).toBe(200);
-    expect(priv.statusCode).toBe(200);
-    expect(tracked).toHaveLength(3);
-    expect(tracked[0]).toMatchObject({
-      pageLocation: `https://arcanada.page${sharePath}`,
-      pageTitle: "Analytics Test Page",
-      visibility: "unlisted"
-    });
-    expect(tracked[1]).toMatchObject({
-      pageLocation: `https://arcanada.page${sharePath}`,
-      pageTitle: "Analytics Test Page",
-      visibility: "unlisted"
-    });
-    expect(tracked[2]).toMatchObject({
-      pageLocation: `https://arcanada.page/p/${created.id}`,
-      pageTitle: "Analytics Test Page",
-      visibility: "private"
-    });
 
-    const ready = (await renderer.inject({ method: "GET", url: "/ready" })).json();
-    expect(ready.ga4MeasurementProtocolConfigured).toBe(true);
+    const ready = await renderer.inject({ method: "GET", url: "/ready" });
+    expect(ready.statusCode).toBe(200);
+    expect(ready.body).not.toContain("ga4");
 
     // Zero-JS sandbox preserved + X-Robots-Tag noindex, nofollow
     expect(view1.headers["content-security-policy"]).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
@@ -452,69 +420,5 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     const renDecline = await renderer.inject({ method: "GET", url: "/decline" });
     expect(renDecline.statusCode).toBe(302);
     expect(renDecline.headers.location).toBe("https://arcanada.ai");
-  });
-
-  it("sends GA4 Measurement Protocol page_view with engagement_time_msec and session_id and reports configured state accurately", async () => {
-    const dataDir = fs.mkdtempSync(path.join(tmpDir, "ga4-mp-"));
-    const configured = loadConfig({
-      DATA_DIR: dataDir,
-      API_ORIGIN: "https://arcanada.page",
-      RENDERER_ORIGIN: "https://arcanada.page",
-      GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
-      GA4_API_SECRET: "top-secret-mp-key-never-leak"
-    });
-    const unconfigured = loadConfig({
-      DATA_DIR: dataDir,
-      API_ORIGIN: "https://arcanada.page",
-      RENDERER_ORIGIN: "https://arcanada.page",
-      GA4_MEASUREMENT_ID: "G-T6YF9YN75K",
-      GA4_API_SECRET: ""
-    });
-
-    const sent: Array<{ url: string; body: Record<string, unknown> }> = [];
-    const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      sent.push({
-        url: String(input),
-        body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
-      });
-      return new Response(null, { status: 204 });
-    }) as typeof fetch;
-
-    const metrics = new PilotMetrics();
-    const tracker = new Ga4MeasurementProtocolTracker(configured, metrics, fakeFetch);
-    expect(tracker.isConfigured()).toBe(true);
-
-    const ok = await tracker.trackPageView({
-      pageLocation: "https://arcanada.page/bQ2Jm6Mt",
-      pageTitle: "Shared Report",
-      visibility: "unlisted",
-      clientHint: "203.0.113.10|Mozilla/5.0"
-    });
-    expect(ok).toBe(true);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.url).toContain("measurement_id=G-T6YF9YN75K");
-    expect(sent[0]!.url).toContain("api_secret=top-secret-mp-key-never-leak");
-    expect(typeof sent[0]!.body.client_id).toBe("string");
-    const events = sent[0]!.body.events as Array<{ name: string; params: Record<string, unknown> }>;
-    expect(events).toHaveLength(1);
-    expect(events[0]!.name).toBe("page_view");
-    expect(events[0]!.params).toMatchObject({
-      page_location: "https://arcanada.page/bQ2Jm6Mt",
-      page_title: "Shared Report",
-      page_visibility: "unlisted",
-      engagement_time_msec: 100
-    });
-    expect(String(events[0]!.params.session_id)).toMatch(/^\d{10,}$/);
-    expect(metrics.snapshot().counters.ga4_mp_ok).toBe(1);
-
-    const disabledTracker = new Ga4MeasurementProtocolTracker(unconfigured, metrics, fakeFetch);
-    expect(disabledTracker.isConfigured()).toBe(false);
-    const skipped = await disabledTracker.trackPageView({
-      pageLocation: "https://arcanada.page/bQ2Jm6Mt",
-      pageTitle: "Shared Report",
-      visibility: "unlisted"
-    });
-    expect(skipped).toBe(false);
-    expect(sent).toHaveLength(1);
   });
 });
