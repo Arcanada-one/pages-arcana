@@ -2,7 +2,7 @@
 
 ## 1. Ownership Boundary
 
-Pages Arcana is the **single standalone HTML/CSS publishing and artifact-rendering service** in the Arcanada ecosystem.
+Pages Arcana is the **single standalone HTML/CSS publishing and artifact-rendering service** of Arcanada, the Laboratory of Autonomous Systems and Technologies (LAST).
 
 | Concern | Owner | Notes |
 |---|---|---|
@@ -11,7 +11,7 @@ Pages Arcana is the **single standalone HTML/CSS publishing and artifact-renderi
 | Capability discovery, scoped agent execution, secret brokering | **Custodium Arcana** | External agents discover and invoke Pages Arcana capabilities without raw credentials |
 | Outbound social media / third-party publishing | **Publisher** | Separate system; Pages Arcana never posts to external networks |
 | Internal operational dashboards & admin content | **Control Arcana** | Separate system; Pages Arcana has no staff/admin session sharing |
-| Public ecosystem catalog & brand surface | **arcanada.ai** | Displays Pages Arcana card with actual autonomy status and no premature beta CTA |
+| Public project catalogue of the laboratory & brand surface | **arcanada.ai** | Displays Pages Arcana card with actual autonomy status and no premature beta CTA |
 
 ## 2. Two-Origin Runtime Architecture
 

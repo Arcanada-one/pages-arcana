@@ -60,7 +60,7 @@ Standard: ProjectCanon/v1.
 | Page & Asset API with Quotas and Sharing | CRUD, bounded raster upload, private default, opaque share tokens, and quota rejection tests pass | 2026-12-06 | Arcana-SWE |
 | Isolated Renderer & Viewer | Separate origin, strict CSP/CORP/COOP, zero-JS sanitizer, curated components, media/cache revocation tests pass | 2026-12-06 | Arcana-SWE |
 | Custodium MCP & Agent Guidance | MCP tool server, Custodium contract package, and 4 archetype authoring guides pass conformance checks | 2026-12-06 | Arcana-SWE |
-| Ecosystem Card & Landing Stub | `arcanada.ai` card (In development, actual AAL, no non-working CTA) and service landing stub verified | 2026-12-06 | Arcana-SWE / Agent-SWE |
+| Laboratory Catalogue Card & Landing Stub | `arcanada.ai` card (In development, actual AAL, no non-working CTA) and service landing stub verified | 2026-12-06 | Arcana-SWE / Agent-SWE |
 | Internal Pilot with Synthetic Content | Live local pilot harness report with revocation, scope, abuse, and resource metrics recorded | 2026-12-06 | Arcana-SWE |
 | External Free Beta Admission | Admission gate 7/7 PASS with live production pilot 6/6; `PUBLIC_BETA_UPLOADS_ENABLED=true` in production, post-admission live pilot 6/6 PASS | 2026-12-12 | Arcana-SWE / DEUS-Arcana |
 
