@@ -191,6 +191,21 @@ function serializePage(page: PageRecord, assets: AssetRecord[], config: AppConfi
   };
 }
 
+/**
+ * Extracts a safe query string (starting with `?`) from a raw request URL for
+ * same-origin relative redirects. Drops bare `?`, fragments, any query over 2048 bytes
+ * and any query that is not printable ASCII (control characters including CR/LF; the
+ * HTTP parser already refuses raw non-ASCII bytes, so encoded values arrive as `%XX`).
+ */
+function extractSafeQuery(rawUrl: string): string {
+  const qIndex = rawUrl.indexOf("?");
+  if (qIndex < 0 || qIndex === rawUrl.length - 1) return "";
+  const hashIndex = rawUrl.indexOf("#", qIndex);
+  const rawQuery = hashIndex >= 0 ? rawUrl.slice(qIndex, hashIndex) : rawUrl.slice(qIndex);
+  if (rawQuery.length <= 1 || rawQuery.length > 2049 || /[^\x21-\x7e]/.test(rawQuery)) return "";
+  return rawQuery;
+}
+
 export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
   const { config, store, verifier, metrics, cachePurger } = deps;
   const now = deps.now ?? (() => Date.now());
@@ -323,14 +338,17 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       pathname === "/site-ui.js" ||
       pathname === "/ga-init.js" ||
       pathname === "/robots.txt" ||
-      pathname === "/sitemap.xml" ||
+      pathname === "/sitemap.xml"
+    ) {
+      reply.header("Cache-Control", "public, max-age=300");
+    } else if (
       pathname === "/en" ||
       pathname === "/ru" ||
       pathname === "/zh-Hans" ||
       pathname === "/zh-hans" ||
       pathname === "/zh-hans/"
     ) {
-      reply.header("Cache-Control", "public, max-age=300");
+      reply.header("Cache-Control", extractSafeQuery(request.url) ? "private, no-store" : "public, max-age=300");
     } else {
       reply.header("X-Robots-Tag", "noindex, nofollow");
       reply.header("Cache-Control", "no-store");
@@ -479,15 +497,15 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     reply.header("Content-Language", resolved.language);
     reply.header("Vary", "CF-IPCountry, Accept-Language");
     reply.header("Cache-Control", "private, no-store");
-    return reply.code(302).redirect(`/${resolved.language}/`);
+    return reply.code(302).redirect(`/${resolved.language}/${extractSafeQuery(request.url)}`);
   });
 
-  // Canonical trailing-slash redirects for localized landing routes
-  app.get("/en", async (_request, reply) => reply.code(301).redirect("/en/"));
-  app.get("/ru", async (_request, reply) => reply.code(301).redirect("/ru/"));
-  app.get("/zh-Hans", async (_request, reply) => reply.code(301).redirect("/zh-Hans/"));
-  app.get("/zh-hans", async (_request, reply) => reply.code(301).redirect("/zh-Hans/"));
-  app.get("/zh-hans/", async (_request, reply) => reply.code(301).redirect("/zh-Hans/"));
+  // Canonical trailing-slash redirects for localized landing routes (preserving query string)
+  app.get("/en", async (request, reply) => reply.code(301).redirect(`/en/${extractSafeQuery(request.url)}`));
+  app.get("/ru", async (request, reply) => reply.code(301).redirect(`/ru/${extractSafeQuery(request.url)}`));
+  app.get("/zh-Hans", async (request, reply) => reply.code(301).redirect(`/zh-Hans/${extractSafeQuery(request.url)}`));
+  app.get("/zh-hans", async (request, reply) => reply.code(301).redirect(`/zh-Hans/${extractSafeQuery(request.url)}`));
+  app.get("/zh-hans/", async (request, reply) => reply.code(301).redirect(`/zh-Hans/${extractSafeQuery(request.url)}`));
 
   // Single-language localized landing pages (strictly EN on /en/, RU on /ru/, zh-Hans on /zh-Hans/, no Set-Cookie)
   app.get("/en/", async (_request, reply) => {

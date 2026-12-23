@@ -1,6 +1,6 @@
 # Pages Arcana
 
-**Standalone HTML/CSS artifact publishing and isolated rendering service for the Arcanada ecosystem.**
+**Standalone HTML/CSS artifact publishing and isolated rendering service for the Arcanada Laboratory (LAST).**
 
 ## Project canon
 
@@ -12,7 +12,7 @@ Pages Arcana lets authorized users and their delegated agents publish static HTM
 
 Key architectural boundaries:
 
-- **Standalone product.** Pages Arcana is not Control Arcana Content, Publisher (external social publishing), or a dashboard-only application. It is the single HTML/CSS safe publishing and artifact-rendering block in the ecosystem.
+- **Standalone product.** Pages Arcana is not Control Arcana Content, Publisher (external social publishing), or a dashboard-only application. It is the single HTML/CSS safe publishing and artifact-rendering block in the laboratory.
 - **No user JavaScript.** User-supplied markup is strictly sanitized and combined only with curated first-party declarative components.
 - **Opaque-origin sandboxed viewer.** Control API, landing pages, and canonical user pages live on `https://arcanada.page` (canonical user page URL: `https://arcanada.page/<8-char-base62>`, assets: `https://arcanada.page/a/<shortCode>/<epoch>/<assetId>`; legacy `/v/sh_...` links on `arcanada.page`, `render.arcanada.page`, and `pages-render.arcanada.ai` return a single-hop 301). Rendered pages are served by the isolated renderer process with Cookie stripped, Set-Cookie hidden, and strict `Content-Security-Policy` opaque-origin sandbox (`sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox`, no `allow-same-origin`, hash-pinned `script-src 'sha256-...'` for the single first-party theme toggle script, zero user JS), fully isolated from identity (`auth.arcanada.ai`) and administrative sessions.
 - **Private by default, revocable unlisted sharing.** Every created page defaults to `private`. Unlisted sharing uses opaque, high-entropy links; revoking a page immediately invalidates both HTML responses and media asset URLs across caches.

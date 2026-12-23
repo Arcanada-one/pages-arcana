@@ -327,8 +327,8 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     declineLabel: "Decline and leave",
     footerTagline: "Origin-isolated HTML/CSS artifact publishing for AI agents and applications.",
     footerSlogan: "One human life matters",
-    footerLinksHeading: "Ecosystem",
-    footerEcosystemLabel: "Pages Arcana in Ecosystem",
+    footerLinksHeading: "Laboratory",
+    footerEcosystemLabel: "Pages Arcana at Arcanada Laboratory",
     footerRepoLabel: "GitHub Repository",
     footerStatusHeading: "Status & Policy",
     footerPilotNote: "Public external uploads remain disabled until internal pilot verification is complete.",
@@ -341,7 +341,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     htmlLang: "ru",
     title: "Pages Arcana — Изолированная публикация HTML/CSS-артефактов",
     metaDescription:
-      "Pages Arcana — сервис изолированной публикации и рендеринга HTML/CSS-артефактов для ИИ-агентов и приложений экосистемы Arcanada.",
+      "Pages Arcana — сервис изолированной публикации и рендеринга HTML/CSS-артефактов для ИИ-агентов и приложений лаборатории Arcanada.",
     skipToContent: "Перейти к основному содержанию",
     brandName: "Pages Arcana",
     badgeBeta: "Бесплатная бета",
@@ -472,8 +472,8 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     declineLabel: "Отказаться и уйти",
     footerTagline: "Изолированная публикация HTML/CSS-артефактов для ИИ-агентов и приложений.",
     footerSlogan: "Жизнь одного человека имеет значение",
-    footerLinksHeading: "Экосистема",
-    footerEcosystemLabel: "Pages Arcana в экосистеме",
+    footerLinksHeading: "Лаборатория",
+    footerEcosystemLabel: "Pages Arcana в лаборатории Arcanada",
     footerRepoLabel: "Репозиторий GitHub",
     footerStatusHeading: "Статус и политика",
     footerPilotNote: "Публичные внешние загрузки отключены до завершения проверки внутреннего пилота.",
@@ -486,7 +486,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     htmlLang: "zh-Hans",
     title: "Pages Arcana — 隔离源站 HTML/CSS 产物发布平台",
     metaDescription:
-      "Pages Arcana — Arcanada 生态推出的隔离源站 HTML/CSS 产物发布与渲染服务，面向 AI 智能体与开发者应用。",
+      "Pages Arcana — Arcanada 实验室推出的隔离源站 HTML/CSS 产物发布与渲染服务，面向 AI 智能体与开发者应用。",
     skipToContent: "跳至主要内容",
     brandName: "Pages Arcana",
     badgeBeta: "免费公测",
@@ -614,8 +614,8 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     declineLabel: "拒绝并离开",
     footerTagline: "面向 AI 智能体与开发者的隔离源站 HTML/CSS 产物发布平台。",
     footerSlogan: "每一个人的生命都至关重要",
-    footerLinksHeading: "生态链接",
-    footerEcosystemLabel: "Arcanada 生态介绍页",
+    footerLinksHeading: "实验室链接",
+    footerEcosystemLabel: "Arcanada 实验室介绍页",
     footerRepoLabel: "GitHub 代码仓库",
     footerStatusHeading: "当前状态与政策",
     footerPilotNote: "在完成内部试点验证前，面向公众的外部上传保持关闭状态。",
@@ -1121,6 +1121,34 @@ export function buildSiteUiScript(): string {
   root.setAttribute("data-theme", initialTheme);
   root.style.colorScheme = initialTheme;
 
+  function buildLangSwitchUrl(targetLang, currentLoc) {
+    if (targetLang !== "en" && targetLang !== "ru" && targetLang !== "zh-Hans") {
+      return null;
+    }
+    var pathname = currentLoc && typeof currentLoc.pathname === "string" ? currentLoc.pathname : "/";
+    var search = currentLoc && typeof currentLoc.search === "string" ? currentLoc.search : "";
+    var hash = currentLoc && typeof currentLoc.hash === "string" ? currentLoc.hash : "";
+    var match = pathname.match(/^\\/(?:en|ru|zh-Hans)(\\/.*)?$/);
+    var suffix = match && match[1] ? match[1] : "/";
+    if (suffix.charAt(0) !== "/") suffix = "/" + suffix;
+    if (suffix.indexOf("//") === 0 || suffix.indexOf("/\\\\") === 0 || /[\\x00-\\x1f\\x7f]/.test(suffix)) {
+      suffix = "/";
+    }
+    if (search.length > 2049 || /[\\x00-\\x1f\\x7f]/.test(search)) search = "";
+    if (/[\\x00-\\x1f\\x7f]/.test(hash)) hash = "";
+    return "/" + targetLang + suffix + search + hash;
+  }
+
+  // Language links always point at the current route, query and fragment, so that
+  // new-tab, middle-click and context-menu navigation keep them too.
+  function syncLangLinks() {
+    var links = document.querySelectorAll("[data-lang-switch]");
+    for (var i = 0; i < links.length; i++) {
+      var next = buildLangSwitchUrl(links[i].getAttribute("data-lang-switch"), window.location);
+      if (next) links[i].setAttribute("href", next);
+    }
+  }
+
   function bindControls() {
     updateThemeButton(root.getAttribute("data-theme") || initialTheme);
 
@@ -1140,8 +1168,15 @@ export function buildSiteUiScript(): string {
         var target = ev.currentTarget && ev.currentTarget.getAttribute("data-lang-switch");
         if (target === "en" || target === "ru" || target === "zh-Hans") {
           safeSet(LANG_KEY, target);
+          syncLangLinks();
         }
       });
+      langLinks[i].addEventListener("auxclick", syncLangLinks);
+    }
+
+    syncLangLinks();
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("hashchange", syncLangLinks);
     }
 
     bindTabs();

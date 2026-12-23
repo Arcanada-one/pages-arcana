@@ -91,7 +91,7 @@ function renderPlatformFooter(opts: PlatformFooterOptions): string {
   }
   const safeHome = escapeHtml(opts.projectHomeUrl);
   const safeEco = escapeHtml(opts.ecosystemUrl);
-  return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner"><a href="${safeHome}" rel="noopener noreferrer" target="_blank">Pages Arcana</a><span class="pa-platform-footer-sep" aria-hidden="true">·</span><span>Part of the <a href="${safeEco}" rel="noopener noreferrer" target="_blank">Arcanada</a></span></div></footer>`;
+  return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner"><a href="${safeHome}" rel="noopener noreferrer" target="_blank">Pages Arcana</a><span class="pa-platform-footer-sep" aria-hidden="true">·</span><span>A project of the <a href="${safeEco}" rel="noopener noreferrer" target="_blank">Arcanada Laboratory (LAST)</a></span></div></footer>`;
 }
 
 function compileIsolatedDocument(
