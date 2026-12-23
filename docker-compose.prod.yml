@@ -13,8 +13,10 @@ services:
       args:
         BUILD_SHA: "${BUILD_SHA:-dev}"
     command: ["node", "dist/src/server.js"]
-    env_file:
-      - .env
+    # Only the names below reach the container. A name without a value is taken from .env
+    # (installed by the deploy broker) and stays unset when .env does not have it, so a retired
+    # secret left in the host file is never passed on. tests/compose-env.test.ts keeps this list
+    # equal to the names the application reads.
     environment:
       NODE_ENV: production
       API_HOST: "0.0.0.0"
@@ -23,6 +25,49 @@ services:
       RENDERER_PORT: "3811"
       DATA_DIR: "/var/lib/pages-arcana"
       PILOT_ALLOWED_SUBJECTS_FILE: "/app/config/pilot-allowed-subjects.txt"
+      API_ORIGIN:
+      AUTH_AUDIENCE:
+      AUTH_INTROSPECTION_CLIENT_ID:
+      AUTH_INTROSPECTION_CLIENT_SECRET:
+      AUTH_INTROSPECTION_URL:
+      AUTH_ISSUER:
+      AUTH_JWKS_URI:
+      CACHE_PURGE_HOOK_AUTH_TOKEN:
+      CACHE_PURGE_HOOK_URL:
+      DECLINE_REDIRECT_URL:
+      DEFAULT_TTL_DAYS:
+      ECOSYSTEM_URL:
+      EXPIRED_PAGE_GRACE_DAYS:
+      GA4_MEASUREMENT_ID:
+      GSC_VERIFICATION_TOKEN:
+      LOG_LEVEL:
+      MAX_ACTIVE_PAGES_PER_ACCOUNT:
+      MAX_ASSETS_PER_PAGE:
+      MAX_ASSETS_TOTAL_BYTES:
+      MAX_CSS_BYTES:
+      MAX_HTML_BYTES:
+      MAX_HTML_BYTES_EXTENDED:
+      MAX_TOTAL_STORED_BYTES:
+      MAX_TTL_DAYS:
+      MAX_WRITE_BYTES_PER_ACCOUNT_PER_WINDOW:
+      PAID_CUSTOM_FOOTER_SUBJECTS:
+      PAID_EXTENDED_LIMITS_SUBJECTS:
+      PAID_PERMANENT_STORAGE_SUBJECTS:
+      PERMANENT_RETENTION_SUBJECTS:
+      PILOT_ALLOWED_SUBJECTS:
+      PROJECT_HOME_URL:
+      PUBLIC_BETA_UPLOADS_ENABLED:
+      PURGE_MIN_INTERVAL_MS:
+      PURGE_WAIT_MS:
+      RATE_LIMIT_AUTH_FAILURES_PER_IP_PER_MIN:
+      RATE_LIMIT_PER_IP_PER_MIN:
+      RATE_LIMIT_UPLOADS_PER_MIN:
+      RATE_LIMIT_WRITES_PER_MIN:
+      RENDER_CACHE_MAX_ENTRIES:
+      RENDERER_ORIGIN:
+      STORAGE_ALERT_RATIO:
+      SWEEP_INTERVAL_MINUTES:
+      WRITE_BUDGET_WINDOW_HOURS:
     ports:
       - "127.0.0.1:3810:3810"
       - "127.0.0.1:3811:3811"

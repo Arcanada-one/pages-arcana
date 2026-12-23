@@ -88,7 +88,7 @@ export const PAGES_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "pages.share",
     description:
-      "Toggle page visibility between 'private' and 'unlisted' (opaque link on isolated renderer origin). Optionally rotate share token.",
+      "Toggle page visibility between 'private' and 'unlisted' (opaque link on isolated renderer origin). To issue the link again, send visibility 'unlisted' with rotateToken true: the old link and its image URLs stop working at once and the answer carries the new link.",
     requiredScope: "pages:share",
     riskClass: "write_reversible",
     inputSchema: {

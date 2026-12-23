@@ -62,7 +62,16 @@ The server runs `PAGES_TOKEN_COMMAND` when it has no token or the cached one has
 | 400 | Body failed validation (unknown fields such as `visibility` on create, size limits) | Fix the body; create always makes a private page |
 | 429 | Write rate limit | Wait `Retry-After` seconds |
 
-A created page is private (owner-only preview). To give someone a link, call `POST /api/v1/pages/<id>/share` with `{"visibility":"unlisted"}`; the answer carries the `/v/<token>` URL.
+A created page is private (owner-only preview). To give someone a link, call `POST /api/v1/pages/<id>/share` with `{"visibility":"unlisted"}`; the answer carries the link in `shareUrl` (`https://arcanada.page/<code>`).
+
+### Issuing a link again
+
+When a link has reached someone who should not have it, replace it. The page, its content and its expiry stay the same:
+
+- HTTP API: `POST /api/v1/pages/<id>/share` with `{"visibility":"unlisted","rotateToken":true}` (scope `pages:share`).
+- MCP: `pages.share` with `pageId`, `visibility: "unlisted"` and `rotateToken: true`.
+
+The old link, its image URLs and its older `/v/<token>` form answer 404 from that moment, and the edge cache is told to forget them; a browser that opened the page may show its own copy for up to 30 seconds. The answer carries the new link in `shareUrl`. Send it only to the people who need it. To close a link without a new one, call `pages.revoke`.
 
 ## Archetype Guides
 
