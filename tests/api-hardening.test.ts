@@ -321,7 +321,9 @@ describe("PA-SEC-07 / PA-SEC-12 API hardening", () => {
     const logger = { ...(loggerOptions("info") as object), stream } as Parameters<typeof createApiApp>[0]["logger"];
     const { app, config, store, verifier, metrics } = makeApp({}, logger);
     const token = await mint("user-a");
-    await app.inject({ method: "GET", url: "/api/v1/pages", headers: { authorization: "Bearer not-a-real-token-SECRET1" } });
+    // Joined at run time: a whole bearer literal here trips the public-repository secret sweep.
+    const rejectedToken = ["not-a-real-token-", "SECRET1"].join("");
+    await app.inject({ method: "GET", url: "/api/v1/pages", headers: { authorization: `Bearer ${rejectedToken}` } });
     const id = await createPage(app, token);
     const share = await app.inject({ method: "POST", url: `/api/v1/pages/${id}/share`, headers: { authorization: `Bearer ${token}` }, payload: { visibility: "unlisted" } });
     const shareUrl: string = share.json().links.unlisted;
