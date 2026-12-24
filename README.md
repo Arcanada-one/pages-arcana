@@ -51,6 +51,10 @@ pnpm dev:api       # Control & Publishing API on 127.0.0.1:3810
 pnpm dev:renderer  # Isolated Renderer & Viewer on 127.0.0.1:3811
 ```
 
+## About
+
+Laboratory website: <https://arcanada.ai/en/>. Contact: mail@arcanada.ai.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
