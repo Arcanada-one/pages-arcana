@@ -195,6 +195,8 @@ interface LandingCopy {
   footerBetaNote: string;
   footerNotice: string;
   footerDeclineLabel: string;
+  footerLabLine: string;
+  footerOperator: string;
 }
 
 const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
@@ -329,7 +331,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     disclosureAriaLabel: "No-Privacy and Analytics Disclosure",
     disclosureHeading: "No Privacy or Confidentiality & Analytics Disclosure",
     disclosureBodyHtml:
-      "Using Pages Arcana means accepting the <strong>complete absence of privacy and confidentiality</strong>. Visit and usage data are collected, and hosted content may be read or processed by the platform. This applies to <strong>all pages</strong> &mdash; including private/unlisted pages shared only by link and pages shared with specific Arcanada ecosystem users (contacts/friends). Google Analytics (whose provider may process and share data with third parties) is used only on this website and only with your consent; views of published pages are counted by the platform itself and are not sent to Google. Pages Arcana is a demonstration and showcase platform, not confidential storage. If this does not suit you, do not use the service and delete your materials.",
+      "Using Pages Arcana means accepting the <strong>complete absence of privacy and confidentiality</strong>. Visit and usage data are collected, and hosted content may be read or processed by the platform. This applies to <strong>all pages</strong> &mdash; including private/unlisted pages shared only by link and pages shared with specific Arcanada users (contacts/friends). Google Analytics (whose provider may process and share data with third parties) is used only on this website and only with your consent; views of published pages are counted by the platform itself and are not sent to Google. Pages Arcana is a demonstration and showcase platform, not confidential storage. If this does not suit you, do not use the service and delete your materials.",
     declineLabel: "Decline and leave",
     footerTagline: "Origin-isolated HTML/CSS artifact publishing for AI agents and applications.",
     footerSlogan: "One human life matters",
@@ -342,6 +344,8 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     footerNotice:
       "No privacy or confidentiality: visit counting and content processing by the platform apply to all pages, including unlisted and contact-shared pages. Published pages send nothing to Google Analytics.",
     footerDeclineLabel: "Decline and leave",
+    footerLabLine: "A project of the Laboratory of Autonomous Systems and Technologies (LAST)",
+    footerOperator: "Operator: Pavel Valentov, an individual; the company is not yet incorporated (registration pending)",
     consentHeading: "Google Analytics",
     consentBody: "May we measure visits to this website with Google Analytics? Google receives nothing from this page unless you accept. Views of published pages are counted by our own server and are not sent to Google.",
     consentAccept: "Accept analytics",
@@ -480,7 +484,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     disclosureAriaLabel: "Уведомление об отсутствии приватности и сборе аналитики",
     disclosureHeading: "Отсутствие приватности и сбор аналитики",
     disclosureBodyHtml:
-      "Использование Pages Arcana означает согласие с <strong>полным отсутствием приватности и конфиденциальности</strong>. Собираются данные о посещениях и использовании, а размещённый контент может читаться и обрабатываться платформой. Это относится ко <strong>всем страницам</strong> &mdash; включая приватные/неиндексируемые страницы, доступные только по ссылке, и страницы, которыми вы делитесь с конкретными пользователями экосистемы Arcanada (контактами/друзьями). Google Analytics (поставщик которого может обрабатывать данные и передавать их третьим лицам) используется только на этом сайте и только с вашего согласия; просмотры опубликованных страниц считает сама платформа и не передаёт их Google. Pages Arcana &mdash; демонстрационная и витринная платформа, а не конфиденциальное хранилище. Если это вам не подходит, не используйте сервис и удалите свои материалы.",
+      "Использование Pages Arcana означает согласие с <strong>полным отсутствием приватности и конфиденциальности</strong>. Собираются данные о посещениях и использовании, а размещённый контент может читаться и обрабатываться платформой. Это относится ко <strong>всем страницам</strong> &mdash; включая приватные/неиндексируемые страницы, доступные только по ссылке, и страницы, которыми вы делитесь с конкретными пользователями Arcanada (контактами/друзьями). Google Analytics (поставщик которого может обрабатывать данные и передавать их третьим лицам) используется только на этом сайте и только с вашего согласия; просмотры опубликованных страниц считает сама платформа и не передаёт их Google. Pages Arcana &mdash; демонстрационная и витринная платформа, а не конфиденциальное хранилище. Если это вам не подходит, не используйте сервис и удалите свои материалы.",
     declineLabel: "Отказаться и уйти",
     footerTagline: "Изолированная публикация HTML/CSS-артефактов для ИИ-агентов и приложений.",
     footerSlogan: "Жизнь одного человека имеет значение",
@@ -493,6 +497,8 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     footerNotice:
       "Без приватности и конфиденциальности: учёт посещений и обработка контента платформой применяются ко всем страницам, включая доступные только по ссылке и расшаренные контактам. Опубликованные страницы ничего не передают в Google Analytics.",
     footerDeclineLabel: "Отказаться и уйти",
+    footerLabLine: "Проект Лаборатории Автономных Систем и Технологий (LAST)",
+    footerOperator: "Оператор: Павел Валентов, физическое лицо; компания ещё не зарегистрирована (регистрация в процессе)",
     consentHeading: "Google Analytics",
     consentBody: "Разрешить измерять посещения этого сайта с помощью Google Analytics? Без вашего согласия эта страница ничего не передаёт Google. Просмотры опубликованных страниц считает наш собственный сервер и не передаёт их Google.",
     consentAccept: "Разрешить аналитику",
@@ -628,7 +634,7 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     disclosureAriaLabel: "无隐私保障与分析数据披露声明",
     disclosureHeading: "无隐私或保密性保障及分析披露",
     disclosureBodyHtml:
-      "使用 Pages Arcana 即表示您接受<strong>完全不提供隐私与保密性保障</strong>。平台会收集访问和使用数据，且托管内容可能被平台读取或处理。此声明适用于<strong>所有页面</strong>&mdash;&mdash;包括仅通过不公开链接分享的页面，以及分享给特定 Arcanada 生态用户（联系人/好友）的页面。Google Analytics（其提供方可能会处理数据并与第三方共享）仅用于本网站，且仅在您同意后启用；已发布页面的浏览量由平台自行统计，不会发送给 Google。Pages Arcana 是演示与展示平台，而非机密存储空间。如果这不符合您的需求，请勿使用本服务并删除您的材料。",
+      "使用 Pages Arcana 即表示您接受<strong>完全不提供隐私与保密性保障</strong>。平台会收集访问和使用数据，且托管内容可能被平台读取或处理。此声明适用于<strong>所有页面</strong>&mdash;&mdash;包括仅通过不公开链接分享的页面，以及分享给特定 Arcanada 用户（联系人/好友）的页面。Google Analytics（其提供方可能会处理数据并与第三方共享）仅用于本网站，且仅在您同意后启用；已发布页面的浏览量由平台自行统计，不会发送给 Google。Pages Arcana 是演示与展示平台，而非机密存储空间。如果这不符合您的需求，请勿使用本服务并删除您的材料。",
     declineLabel: "拒绝并离开",
     footerTagline: "面向 AI 智能体与开发者的隔离源站 HTML/CSS 产物发布平台。",
     footerSlogan: "每一个人的生命都至关重要",
@@ -641,6 +647,8 @@ const LANDING_COPY: Record<SupportedLang, LandingCopy> = {
     footerNotice:
       "无隐私或保密性保障：访问统计与平台内容处理适用于所有页面，含不公开链接分享页与联系人分享页。已发布页面不会向 Google Analytics 发送任何数据。",
     footerDeclineLabel: "拒绝并离开",
+    footerLabLine: "自主系统与技术实验室（LAST）的项目",
+    footerOperator: "运营者：Pavel Valentov（个人）；公司尚未注册（注册办理中）",
     consentHeading: "Google Analytics",
     consentBody: "是否允许我们使用 Google Analytics 统计本网站的访问情况？在您同意之前，本页面不会向 Google 发送任何数据。已发布页面的浏览量由我们自己的服务器统计，不会发送给 Google。",
     consentAccept: "接受分析",
@@ -737,6 +745,15 @@ export function buildLandingHtml(config: AppConfig, lang: SupportedLang): string
   const zhUrl = `${apiOrigin}/zh-Hans/`;
 
   const arcanadaHomeUrl = `https://arcanada.ai/${lang}/`;
+  const labId = "https://arcanada.ai/#organization";
+  const structuredData = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", "@id": labId, name: "Arcanada", url: "https://arcanada.ai/", sameAs: ["https://github.com/Arcanada-one", "https://www.linkedin.com/company/arcanada/"] },
+      { "@type": "WebSite", "@id": `${apiOrigin}/#website`, name: copy.brandName, url: `${apiOrigin}/`, publisher: { "@id": labId } },
+      { "@type": "SoftwareApplication", "@id": `${apiOrigin}/#app`, name: copy.brandName, url: canonicalUrl, description: copy.metaDescription, applicationCategory: "DeveloperApplication", inLanguage: copy.htmlLang, publisher: { "@id": labId } },
+    ],
+  }).replaceAll("<", "\\u003c");
   const arcanadaEcosystemUrl = `https://arcanada.ai/${lang}/ecosystem/pages-arcana`;
 
   const archetypesHtml = copy.archetypes
@@ -795,6 +812,11 @@ export function buildLandingHtml(config: AppConfig, lang: SupportedLang): string
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${escapeHtml(copy.metaDescription)}">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${escapeHtml(copy.title)}">
+  <meta property="og:description" content="${escapeHtml(copy.metaDescription)}">
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
+  <meta property="og:image" content="${escapeHtml(apiOrigin)}/og-default.png">
   <link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}">
   <link rel="alternate" hreflang="ru" href="${escapeHtml(ruUrl)}">
   <link rel="alternate" hreflang="zh-Hans" href="${escapeHtml(zhUrl)}">
@@ -802,6 +824,7 @@ export function buildLandingHtml(config: AppConfig, lang: SupportedLang): string
 ${gscMeta}  <script src="/site-ui.js"></script>
   <link rel="stylesheet" href="/landing.css">
 ${ga4Tag}  <title>${escapeHtml(copy.title)}</title>
+  <script type="application/ld+json">${structuredData}</script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">${escapeHtml(copy.skipToContent)}</a>
@@ -1031,7 +1054,8 @@ ${limitsHtml}
       <div class="footer-col">
         <h3>${escapeHtml(copy.footerLinksHeading)}</h3>
         <ul class="footer-links">
-          <li><a href="${escapeHtml(arcanadaHomeUrl)}">arcanada.ai</a></li>
+          <li><a href="${escapeHtml(arcanadaHomeUrl)}">${escapeHtml(copy.footerLabLine)}</a></li>
+          <li><a href="mailto:mail@arcanada.ai">mail@arcanada.ai</a></li>
           <li><a href="${escapeHtml(arcanadaEcosystemUrl)}">${escapeHtml(copy.footerEcosystemLabel)}</a></li>
           <li><a href="https://github.com/Arcanada-one/pages-arcana">${escapeHtml(copy.footerRepoLabel)}</a></li>
         </ul>
@@ -1042,6 +1066,7 @@ ${limitsHtml}
         <span class="footer-status-badge"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(badgeText)}</span>
         <p class="footer-note">${escapeHtml(statusNote)}</p>
         <p class="footer-note">${escapeHtml(copy.footerNotice)}</p>
+        <p class="footer-note">${escapeHtml(copy.footerOperator)}</p>
         <a class="footer-decline-link" href="/decline">${escapeHtml(copy.footerDeclineLabel)}</a>${consentSettings}
       </div>
     </div>
