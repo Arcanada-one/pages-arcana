@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildLandingHtml } from "../src/api/landing.js";
 import { loadConfig } from "../src/config.js";
+import { buildLlmsTxt } from "../src/api/llms.js";
 
 // Who runs the service, whose project it is and how to write stay on the start page.
 const EXPECTED = [
@@ -18,5 +19,19 @@ describe("start page identity", () => {
     expect(html).not.toMatch(/Arcanada ecosystem|экосистемы Arcanada|Arcanada 生态/);
     const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])["@graph"];
     expect(graph.map((node: { "@type": string }) => node["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication"]);
+  });
+});
+
+describe("llms.txt and the mail address", () => {
+  it("serves llms.txt as plain text on the control origin", async () => {
+    const text = buildLlmsTxt("https://arcanada.page");
+    for (const needle of ["# Pages Arcana", "Arcanada, the Laboratory of Autonomous Systems and Technologies (LAST)", "https://arcanada.ai/en/", "mail@arcanada.ai", "https://github.com/Arcanada-one/pages-arcana", "Free beta", "https://arcanada.page/en/"]) {
+      expect(text).toContain(needle);
+    }
+  });
+  it.each(["en", "ru", "zh-Hans"] as const)("%s keeps the address readable without JavaScript", (lang) => {
+    const html = buildLandingHtml(loadConfig(), lang);
+    expect(html).toMatch(/<body[^>]*>\s*<!--email_off-->/);
+    expect(html).toContain("<!--/email_off-->");
   });
 });

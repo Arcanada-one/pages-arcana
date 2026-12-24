@@ -826,7 +826,7 @@ ${gscMeta}  <script src="/site-ui.js"></script>
 ${ga4Tag}  <title>${escapeHtml(copy.title)}</title>
   <script type="application/ld+json">${structuredData}</script>
 </head>
-<body>
+<body><!--email_off-->
   <a class="skip-link" href="#main-content">${escapeHtml(copy.skipToContent)}</a>
 
   <header class="site-header">
@@ -1071,7 +1071,7 @@ ${limitsHtml}
       </div>
     </div>
   </footer>${consentPanel}
-</body>
+<!--/email_off--></body>
 </html>`;
 }
 

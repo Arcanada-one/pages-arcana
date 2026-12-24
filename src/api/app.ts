@@ -31,6 +31,7 @@ import {
 } from "./landing.js";
 import { buildLandingCss } from "./landing-styles.js";
 import { buildAnalyticsConsentScript } from "./analytics-consent.js";
+import { buildLlmsTxt } from "./llms.js";
 
 export interface CachePurgeNotifier {
   purgePage(pageId: string, oldEpoch: number): void | Promise<void>;
@@ -339,6 +340,7 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       pathname === "/site-ui.js" ||
       pathname === "/ga-init.js" ||
       pathname === "/robots.txt" ||
+      pathname === "/llms.txt" ||
       pathname === "/sitemap.xml"
     ) {
       reply.header("Cache-Control", "public, max-age=300");
@@ -589,6 +591,11 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
       `Sitemap: ${apiOrigin}/sitemap.xml`,
       ""
     ].join("\n");
+  });
+
+  app.get("/llms.txt", async (_request, reply) => {
+    reply.type("text/plain; charset=utf-8");
+    return buildLlmsTxt(config.apiOrigin);
   });
 
   app.get("/sitemap.xml", async (_request, reply) => {

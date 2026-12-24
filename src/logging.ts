@@ -19,7 +19,7 @@ export function quietNotFound(app: FastifyInstance): void {
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "NOT_FOUND", message: "Not found" }));
 }
 
-const VERBATIM_PATHS = new Set(["/", "/health", "/ready", "/robots.txt", "/decline", "/sitemap.xml"]);
+const VERBATIM_PATHS = new Set(["/", "/health", "/ready", "/robots.txt", "/llms.txt", "/decline", "/sitemap.xml"]);
 
 /**
  * Path safe to log. The query string is dropped (it may carry tokens). On the API origin the path is kept (page

@@ -327,6 +327,11 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
     expect(decline.headers["x-robots-tag"]).toBe("noindex, nofollow");
 
     // /robots.txt & /sitemap.xml
+    const llms = await api.inject({ method: "GET", url: "/llms.txt" });
+    expect(llms.statusCode).toBe(200);
+    expect(llms.headers["content-type"]).toContain("text/plain");
+    expect(llms.body).toContain("# Pages Arcana");
+
     const robots = await api.inject({ method: "GET", url: "/robots.txt" });
     expect(robots.statusCode).toBe(200);
     expect(robots.body).toContain("Allow: /");
