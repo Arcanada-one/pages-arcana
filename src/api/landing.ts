@@ -1027,7 +1027,7 @@ ${limitsHtml}
 
     <section class="disclosure-section" aria-label="${escapeHtml(copy.disclosureAriaLabel)}">
       <div class="container">
-        <div class="disclosure" role="region" aria-label="${escapeHtml(copy.disclosureAriaLabel)}">
+        <div class="disclosure">
           <h2>${escapeHtml(copy.disclosureHeading)}</h2>
           <p>${copy.disclosureBodyHtml}</p>
           <div class="disclosure-actions">
