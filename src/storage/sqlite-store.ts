@@ -321,29 +321,47 @@ export class PagesStore {
         applied_at INTEGER NOT NULL
       );
     `);
-    // PA-19: backfill existing non-deleted pages owned by Arcanada internal accounts once
-    // (never overwrite an explicit permanent=0 choice on subsequent restarts).
-    const migrationName = "pa19_permanent_retention_backfill";
-    const applied = this.db
-      .prepare(`SELECT 1 FROM schema_migrations WHERE name = ?`)
-      .get(migrationName);
-    if (!applied && this.config.permanentRetentionSubjects.length > 0) {
-      this.db.exec("BEGIN IMMEDIATE");
-      try {
-        const stmt = this.db.prepare(
-          `UPDATE pages SET permanent = 1 WHERE owner_sub = ? AND status != 'deleted' AND permanent = 0`
+    this.makeInternalPagesPermanentOnce();
+  }
+
+  /**
+   * PA-19/PA-27: the pages an account already has become permanent when the account is made internal,
+   * once per account. A finite term the owner chooses after that survives every restart.
+   */
+  private makeInternalPagesPermanentOnce(now = Date.now()): void {
+    const subjects = this.config.permanentRetentionSubjects;
+    if (subjects.length === 0) return;
+    const perDatabase = "pa19_permanent_retention_backfill"; // the earlier form, once for the whole database
+    const perAccount = "pa27_permanent_retention_per_account";
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS retention_backfills (
+          owner_sub TEXT PRIMARY KEY,
+          applied_at INTEGER NOT NULL
         );
-        for (const sub of this.config.permanentRetentionSubjects) {
-          stmt.run(sub);
+      `);
+      const applied = this.db.prepare(`SELECT 1 FROM schema_migrations WHERE name = ?`);
+      const markMigration = this.db.prepare(`INSERT OR IGNORE INTO schema_migrations (name, applied_at) VALUES (?, ?)`);
+      const markAccount = this.db.prepare(`INSERT OR IGNORE INTO retention_backfills (owner_sub, applied_at) VALUES (?, ?)`);
+      if (!applied.get(perAccount)) {
+        // The earlier form did not record its accounts. Pilot accounts were internal when it ran.
+        if (applied.get(perDatabase)) {
+          for (const sub of this.config.pilotAllowedSubjects) markAccount.run(sub, now);
         }
-        this.db
-          .prepare(`INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`)
-          .run(migrationName, Date.now());
-        this.db.exec("COMMIT");
-      } catch (err) {
-        this.db.exec("ROLLBACK");
-        throw err;
+        markMigration.run(perAccount, now);
       }
+      const promote = this.db.prepare(
+        `UPDATE pages SET permanent = 1 WHERE owner_sub = ? AND status != 'deleted' AND permanent = 0 AND expires_at > ?`
+      );
+      for (const sub of subjects) {
+        if (markAccount.run(sub, now).changes > 0) promote.run(sub, now);
+      }
+      markMigration.run(perDatabase, now); // so that an older version does not start its own backfill
+      this.db.exec("COMMIT");
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
     }
   }
 
@@ -543,6 +561,7 @@ export class PagesStore {
     ttlDays?: number;
     permanent?: boolean;
     maxHtmlBytes?: number;
+    maxActivePages?: number;
     now?: number;
   }): PageRecord {
     const now = input.now ?? Date.now();
@@ -566,11 +585,12 @@ export class PagesStore {
     }
 
     const activeCount = this.countActivePagesForOwner(input.ownerSub, now);
-    if (activeCount >= this.config.maxActivePagesPerAccount) {
+    const activeLimit = input.maxActivePages ?? this.config.maxActivePagesPerAccount;
+    if (activeCount >= activeLimit) {
       throw new StoreError(
         429,
         "QUOTA_ACTIVE_PAGES_EXCEEDED",
-        `Account reached pilot active page limit (${this.config.maxActivePagesPerAccount})`
+        `Account reached its active page limit (${activeLimit})`
       );
     }
 

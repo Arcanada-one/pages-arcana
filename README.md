@@ -29,7 +29,7 @@ The values below are initial **pilot defaults to validate**, not measured produc
 | CSS stylesheet size | 64 KiB |
 | Raster images per page | 8 |
 | Total raster asset size per page | 2 MiB |
-| Active pages per account | 20 |
+| Active pages per account | 20 (Arcanada internal and paid accounts: 500) |
 | Default page expiry | 7 days |
 
 ## Documentation

@@ -51,6 +51,12 @@ export class EntitlementResolver {
       : this.config.maxHtmlBytes;
   }
 
+  effectiveMaxActivePages(sub: string): number {
+    return this.hasExtendedLimits(sub)
+      ? Math.max(this.config.maxActivePagesPerAccount, this.config.maxActivePagesExtended)
+      : this.config.maxActivePagesPerAccount;
+  }
+
   requirePermanentStorage(principal: AuthenticatedPrincipal): void {
     if (!this.hasPermanentStorage(principal.sub)) {
       throw new AuthError(
@@ -93,7 +99,7 @@ export class EntitlementResolver {
         maxCssBytes: this.config.maxCssBytes,
         maxAssetsPerPage: this.config.maxAssetsPerPage,
         maxAssetsTotalBytes: this.config.maxAssetsTotalBytes,
-        maxActivePagesPerAccount: this.config.maxActivePagesPerAccount,
+        maxActivePagesPerAccount: this.effectiveMaxActivePages(principal.sub),
         defaultTtlDays: this.config.defaultTtlDays,
         maxTtlDays: this.config.maxTtlDays,
         note: "Pilot default limits to validate; not measured production capacity"

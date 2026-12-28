@@ -656,7 +656,7 @@ ${alternateBlock}
       entitlement,
       usage: {
         activePages,
-        remainingPages: Math.max(0, config.maxActivePagesPerAccount - activePages)
+        remainingPages: Math.max(0, entitlement.limits.maxActivePagesPerAccount - activePages)
       }
     };
   });
@@ -732,7 +732,8 @@ ${alternateBlock}
       css: body.css,
       ttlDays: body.ttlDays,
       permanent,
-      maxHtmlBytes: entitlement.limits.maxHtmlBytes
+      maxHtmlBytes: entitlement.limits.maxHtmlBytes,
+      maxActivePages: entitlement.limits.maxActivePagesPerAccount
     });
     metrics.inc("pages_created");
     securityEvent(request, "page_created", { sub: principal.sub, pageId: page.id });

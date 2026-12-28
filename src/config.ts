@@ -35,7 +35,8 @@ const ConfigSchema = z.object({
   maxCssBytes: z.coerce.number().int().positive().default(65536), // 64 KiB
   maxAssetsPerPage: z.coerce.number().int().positive().default(8),
   maxAssetsTotalBytes: z.coerce.number().int().positive().default(2097152), // 2 MiB
-  maxActivePagesPerAccount: z.coerce.number().int().positive().default(20),
+  maxActivePagesPerAccount: z.coerce.number().int().positive().default(20), // free external default
+  maxActivePagesExtended: z.coerce.number().int().positive().default(500), // Arcanada internal & paid tiers
   defaultTtlDays: z.coerce.number().int().min(1).max(30).default(7),
   maxTtlDays: z.coerce.number().int().min(1).max(365).default(30),
   // PA-SEC-05: bounded storage. Bytes an account may write (page content + images) per rolling window,
@@ -127,6 +128,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     maxAssetsPerPage: env.MAX_ASSETS_PER_PAGE,
     maxAssetsTotalBytes: env.MAX_ASSETS_TOTAL_BYTES,
     maxActivePagesPerAccount: env.MAX_ACTIVE_PAGES_PER_ACCOUNT,
+    maxActivePagesExtended: env.MAX_ACTIVE_PAGES_EXTENDED,
     defaultTtlDays: env.DEFAULT_TTL_DAYS,
     maxTtlDays: env.MAX_TTL_DAYS,
     maxWriteBytesPerAccountPerWindow: env.MAX_WRITE_BYTES_PER_ACCOUNT_PER_WINDOW,

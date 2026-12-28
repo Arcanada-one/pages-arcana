@@ -45,7 +45,8 @@ describe("PA-05 C126/C261/C125: producer-owned versioned Custodium personal enti
       API_ORIGIN: "https://arcanada.page",
       RENDERER_ORIGIN: "https://render.arcanada.page",
       PILOT_ALLOWED_SUBJECTS: "user-A,user-B",
-      MAX_ACTIVE_PAGES_PER_ACCOUNT: "2"
+      MAX_ACTIVE_PAGES_PER_ACCOUNT: "2",
+      MAX_ACTIVE_PAGES_EXTENDED: "2"
     });
     const store = new PagesStore(config);
     const verifier = new AuthArcanaVerifier({

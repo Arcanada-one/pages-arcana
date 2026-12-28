@@ -158,8 +158,81 @@ describe("PA-03 Page and asset API, quotas, private default, revocable unlisted 
     expect(purged.some((p) => p.pageId === created.id && p.oldEpoch === 1)).toBe(true);
   });
 
+  it("gives an internal account 500 active pages and a free one 20, in both answers and at creation (PA-27)", async () => {
+    const app = makeApp({
+      PILOT_ALLOWED_SUBJECTS: "",
+      PUBLIC_BETA_UPLOADS_ENABLED: "true",
+      PERMANENT_RETENTION_SUBJECTS: "internal",
+      RATE_LIMIT_WRITES_PER_MIN: "1000"
+    });
+    const create = async (token: string, html = "<p>x</p>") =>
+      app.inject({
+        method: "POST",
+        url: "/api/v1/pages",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { title: "P", html, css: "" }
+      });
+    const answers = async (token: string) => {
+      const headers = { authorization: `Bearer ${token}` };
+      const plain = (await app.inject({ method: "GET", url: "/api/v1/entitlement", headers })).json();
+      const custodium = (await app.inject({ method: "GET", url: "/api/v1/custodium/entitlement", headers })).json();
+      expect(custodium.usage).toEqual(plain.usage);
+      expect(custodium.entitlement.limits.maxActivePagesPerAccount).toBe(plain.entitlement.limits.maxActivePagesPerAccount);
+      return plain;
+    };
+    const internal = await mint("internal", "pages:read pages:write");
+    const free = await mint("free", "pages:read pages:write");
+    for (let i = 0; i < 20; i += 1) {
+      expect((await create(internal)).statusCode).toBe(201);
+      expect((await create(free)).statusCode).toBe(201);
+    }
+
+    const big = await create(internal, `<p>${"a".repeat(131_073)}</p>`); // page 21, over 128 KiB
+    expect(big.statusCode).toBe(201);
+    expect(big.json()).toMatchObject({ permanent: true, expiresAt: null });
+    const refused = await create(free);
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json().error).toBe("QUOTA_ACTIVE_PAGES_EXCEEDED");
+    expect(refused.json().message).toContain("(20)");
+
+    expect(await answers(internal)).toMatchObject({
+      entitlement: {
+        features: { permanentStorage: true },
+        limits: { maxActivePagesPerAccount: 500, maxHtmlBytes: 2_097_152 }
+      },
+      usage: { activePages: 21, remainingPages: 479 }
+    });
+    expect(await answers(free)).toMatchObject({
+      entitlement: {
+        features: { permanentStorage: false },
+        limits: { maxActivePagesPerAccount: 20, maxHtmlBytes: 131_072 }
+      },
+      usage: { activePages: 20, remainingPages: 0 }
+    });
+  });
+
+  it("holds the higher figure as a limit too, and never lowers the ordinary one (PA-27)", async () => {
+    const make = async (extended: string) => {
+      const app = makeApp({ MAX_ACTIVE_PAGES_PER_ACCOUNT: "2", MAX_ACTIVE_PAGES_EXTENDED: extended });
+      const token = await mint("user-a", "pages:read pages:write");
+      const codes: number[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        const res = await app.inject({
+          method: "POST",
+          url: "/api/v1/pages",
+          headers: { authorization: `Bearer ${token}` },
+          payload: { title: "P", html: "<p>x</p>", css: "" }
+        });
+        codes.push(res.statusCode);
+      }
+      return codes;
+    };
+    expect(await make("3")).toEqual([201, 201, 201, 429]);
+    expect(await make("1")).toEqual([201, 201, 429, 429]);
+  });
+
   it("enforces HTML/CSS limits, raster validation (rejects SVG/fake PNG), 8-image & 2MiB quotas, and 20-page limit", async () => {
-    const app = makeApp({ MAX_ACTIVE_PAGES_PER_ACCOUNT: "2", MAX_ASSETS_PER_PAGE: "2" });
+    const app = makeApp({ MAX_ACTIVE_PAGES_PER_ACCOUNT: "2", MAX_ACTIVE_PAGES_EXTENDED: "2", MAX_ASSETS_PER_PAGE: "2" });
     const tokenA = await mint("user-a", "pages:read pages:write pages:share");
 
     // Oversized HTML (> 128 KiB) rejected with 413

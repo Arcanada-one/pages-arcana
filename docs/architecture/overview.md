@@ -38,7 +38,7 @@ Pages Arcana runs as two strictly isolated HTTP origins backed by a shared stora
 - CSS stylesheet limit: `64 KiB` (`65536` bytes)
 - Raster images per page: `8`
 - Total raster image bytes per page: `2 MiB` (`2097152` bytes)
-- Active pages per account: `20`
+- Active pages per account: `20`; `500` for Arcanada internal and paid accounts (`MAX_ACTIVE_PAGES_EXTENDED`)
 - Default page expiry: `7 days` (pilot ceiling `30 days`)
 - Public external beta uploads: disabled by default (`PUBLIC_BETA_UPLOADS_ENABLED=false`)
 - Deferred features: password-protected pages and discoverable public directory listings.
