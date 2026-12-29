@@ -119,7 +119,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
       })
     ).json();
 
-    const sharePath = new URL(shared.links.unlisted).pathname;
+    const sharePath = `${new URL(shared.links.unlisted).pathname}?frame=1`;
     const renderRes = await renderer.inject({
       method: "GET",
       url: sharePath,
@@ -136,7 +136,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(sandbox).not.toContain("allow-same-origin");
     expect(renderRes.headers["content-security-policy"]).toContain("img-src http://127.0.0.1:3811");
     expect(renderRes.headers["x-content-type-options"]).toBe("nosniff");
-    expect(renderRes.headers["x-frame-options"]).toBe("DENY");
+    expect(renderRes.headers["x-frame-options"]).toBe("SAMEORIGIN");
     expect(renderRes.headers["cross-origin-opener-policy"]).toBe("same-origin");
     expect(renderRes.headers["cross-origin-resource-policy"]).toBe("same-origin");
     expect(renderRes.headers["referrer-policy"]).toBe("no-referrer");
@@ -189,7 +189,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
         payload: { visibility: "unlisted" }
       })
     ).json();
-    const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
+    const res = await renderer.inject({ method: "GET", url: `${new URL(shared.links.unlisted).pathname}?frame=1` });
     expect(res.statusCode).toBe(200);
     const head = parse(res.body).childNodes.find((n: any) => n.tagName === "html")
       .childNodes.find((n: any) => n.tagName === "head");
@@ -222,7 +222,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
         payload: { visibility: "unlisted" }
       })
     ).json();
-    const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
+    const res = await renderer.inject({ method: "GET", url: `${new URL(shared.links.unlisted).pathname}?frame=1` });
     expect(res.statusCode).toBe(200);
     const userStart = res.body.indexOf('<div class="pa-user">');
     expect(userStart).toBeGreaterThan(0);
@@ -277,7 +277,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
         payload: { visibility: "unlisted" }
       })
     ).json();
-    const res = await renderer.inject({ method: "GET", url: new URL(shared.links.unlisted).pathname });
+    const res = await renderer.inject({ method: "GET", url: `${new URL(shared.links.unlisted).pathname}?frame=1` });
     expect(res.statusCode).toBe(200);
     // the author's html/body background lands on the container ...
     expect(res.body).toContain(".pa-user,.pa-user{background:#0b0b0b;color:#efefef}");
@@ -360,7 +360,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
       })
     ).json();
 
-    const sharePath = new URL(shared.links.unlisted).pathname;
+    const sharePath = `${new URL(shared.links.unlisted).pathname}?frame=1`;
     const mediaPath = new URL(shared.assets[0].unlistedAssetUrl).pathname;
 
     // Fetch unlisted HTML -> 200 and cached
@@ -413,7 +413,7 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
     expect(newMediaRes.statusCode).toBe(200);
   });
 
-  it("PA-15: serves GET /:shortCode with opaque-origin CSP sandbox, /a/ assets, legacy /v/ 301 redirects, and backfills legacy SQLite rows", async () => {
+  it("PA-15: serves the document of GET /:shortCode with opaque-origin CSP sandbox, /a/ assets, legacy /v/ 301 redirects, and backfills legacy SQLite rows", async () => {
     const dataDir = fs.mkdtempSync(path.join(tmpDir, "pa15-"));
     const config = loadConfig({
       DATA_DIR: dataDir,
@@ -475,8 +475,8 @@ describe("PA-04 Isolated renderer, zero-JS sanitization, curated components, and
       `https://arcanada.page/a/${shared.shortCode}/1/${asset.id}`
     );
 
-    // Direct GET /:shortCode -> 200 with strict hash-pinned platform theme script CSP
-    const directRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    // GET /:shortCode?frame=1 -> 200 with strict hash-pinned platform theme script CSP
+    const directRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}?frame=1` });
     expect(directRes.statusCode).toBe(200);
     const csp = String(directRes.headers["content-security-policy"]);
     expect(csp).toContain("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox");

@@ -155,7 +155,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   // Security invariant: renderer MUST run on a separate origin from Auth Arcana.
   // Single-domain mode (RENDERER_ORIGIN === API_ORIGIN, e.g. https://arcanada.page)
   // is allowed because the renderer enforces opaque-origin browser isolation via
-  // CSP sandbox (without allow-same-origin), script-src 'none', and cookie stripping.
+  // CSP sandbox (without allow-same-origin), one hash-pinned script, and cookie stripping;
+  // the viewer shell on the same address carries no author markup.
   const rendererUrl = new URL(parsed.rendererOrigin);
   const authUrl = new URL(parsed.authIssuer);
 

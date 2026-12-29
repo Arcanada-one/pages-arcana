@@ -109,6 +109,64 @@ export const PLATFORM_THEME_SCRIPT_CSP_HASH = `sha256-${crypto
   .digest("base64")}`;
 
 /**
+ * Theme script of the framed document (`/<code>?frame=1`). The document has an opaque origin and no storage.
+ * - Inside the viewer shell the first word comes from the frame's name, before the first paint; a click tells the
+ *   shell which of the two words was chosen; later words are taken only from the parent window on this origin.
+ * - Opened on its own, the document follows prefers-color-scheme and the switch works for that view.
+ */
+export const FRAME_THEME_SCRIPT = `(function(){
+"use strict";
+var l=document.getElementById("pa-theme-light");
+var d=document.getElementById("pa-theme-dark");
+if(!l||!d)return;
+var shell=window.parent!==window?window.parent:null;
+function known(v){return v==="light"||v==="dark";}
+function show(v){d.checked=v==="dark";l.checked=v==="light";}
+var t=shell?window.name:"";
+if(!known(t))t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+show(t);
+if(!shell)return;
+function tell(){shell.postMessage(d.checked?"dark":"light",window.location.origin);}
+l.addEventListener("change",tell);
+d.addEventListener("change",tell);
+window.addEventListener("message",function(e){
+  if(e.source===shell&&e.origin===window.location.origin&&known(e.data))show(e.data);
+});
+document.documentElement.className="pa-framed";
+})();`;
+
+export const FRAME_THEME_SCRIPT_CSP_HASH = `sha256-${crypto
+  .createHash("sha256")
+  .update(FRAME_THEME_SCRIPT, "utf8")
+  .digest("base64")}`;
+
+/** Print link beside the theme switch, visible only inside the viewer shell (the script sets `pa-framed`). */
+export const PRINT_LINK_STYLES = `
+.pa-theme-bar { gap: 8px !important; }
+.pa-print-link { display: none !important; }
+.pa-framed .pa-print-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 8px 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #475569 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+}
+.pa-print-link:hover { color: #0f172a !important; }
+.pa-print-link:focus-visible { outline: 2px solid #2563eb !important; outline-offset: 2px !important; }
+#pa-theme-dark:checked ~ .pa-theme-bar .pa-print-link {
+  background: rgba(15, 23, 42, 0.92) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #cbd5e1 !important;
+}
+#pa-theme-dark:checked ~ .pa-theme-bar .pa-print-link:hover { color: #ffffff !important; }
+`.trim();
+
+/**
  * Platform 2-state Light/Dark theme switcher, full Dark/Light style overrides (PA-16/PA-17),
  * and mandatory platform footer styles (PA-18).
  * Emitted in a platform <style> AFTER the author <style> so sibling combinators

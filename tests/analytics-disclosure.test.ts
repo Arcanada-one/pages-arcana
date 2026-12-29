@@ -389,7 +389,7 @@ describe("PA-09 / PA-11 Trilingual landing (EN/RU/zh-Hans), GA4, GSC/robots, No-
       })
     ).json();
 
-    const sharePath = new URL(shared.links.unlisted).pathname;
+    const sharePath = `${new URL(shared.links.unlisted).pathname}?frame=1`;
 
     const view1 = await renderer.inject({ method: "GET", url: sharePath });
     expect(view1.statusCode).toBe(200);

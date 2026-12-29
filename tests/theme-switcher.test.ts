@@ -219,13 +219,15 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
       })
     ).json();
 
-    const unlistedRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    const unlistedRes = await renderer.inject({ method: "GET", url: `/${shared.shortCode}?frame=1` });
     const privateRes = await renderer.inject({
       method: "GET",
       url: `/p/${created.id}`,
       headers: { authorization: `Bearer ${token}` }
     });
 
+    // Only the viewer shell keeps the choice; the framed document has no storage of its own
+    expect(unlistedRes.body).not.toContain("localStorage");
     for (const res of [unlistedRes, privateRes]) {
       expect(res.statusCode).toBe(200);
       // Hash-pinned platform theme script CSP (zero user JS, opaque-origin sandbox without allow-same-origin)
@@ -233,7 +235,6 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
       expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
       expect(csp).toContain("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox");
       expect(csp).not.toContain("allow-same-origin");
-      expect(res.body).toContain("pages_arcana_theme");
       expect(res.body.slice(res.body.indexOf('<div class="pa-user-frame">'))).not.toContain("<script");
       expect(res.body).not.toContain("<form");
       expect(res.body).not.toMatch(/\son[a-z]+=/i);
@@ -351,7 +352,7 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
       })
     ).json();
 
-    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}?frame=1` });
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain("/a/" + shared.shortCode + "/1/");
     expect(res.body).toContain('class="pa-bar-fill" style="width:72%"');
@@ -400,7 +401,7 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
       })
     ).json();
 
-    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}?frame=1` });
     expect(res.statusCode).toBe(200);
     // Author dark CSS remains active when #pa-theme-auto is checked by default
     expect(res.body).toContain(".pa-user,.pa-user{background:#0b0b0b;color:#efefef}");
@@ -455,7 +456,7 @@ describe("Pure-CSS Light/Dark theme switcher on rendered content pages", () => {
       })
     ).json();
 
-    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}?frame=1` });
     expect(res.statusCode).toBe(200);
 
     const doc = parse(res.body);

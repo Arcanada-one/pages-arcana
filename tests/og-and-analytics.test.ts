@@ -97,11 +97,13 @@ describe("PA-21..PA-23: footer copy, Open Graph / Telegram previews, GA4 bot fil
       headers: { "user-agent": "TelegramBot (like TwitterBot)" }
     });
     expect(r1.statusCode).toBe(200);
+    const framed = await renderer.inject({ method: "GET", url: `/${s1.shortCode}?frame=1` });
+    expect(framed.statusCode).toBe(200);
     // PA-21 / D156: footer names the laboratory, never "ecosystem"
-    expect(r1.body).toContain("A project of the");
-    expect(r1.body).toContain("Arcanada Laboratory (LAST)");
-    expect(r1.body).not.toContain("ecosystem project");
-    // PA-22: OG & Twitter Card tags populated
+    expect(framed.body).toContain("A project of the");
+    expect(framed.body).toContain("Arcanada Laboratory (LAST)");
+    expect(framed.body).not.toContain("ecosystem project");
+    // PA-22: OG & Twitter Card tags populated in the document a preview bot fetches
     expect(r1.body).toContain(`<meta property="og:title" content="Subagent Token Cache">`);
     expect(r1.body).toContain(`content="Detailed observations across 1,000+ Codex and Claude Code sessions."`);
     expect(r1.body).toContain(`<meta property="og:image" content="https://arcanada.page/og-default.png">`);

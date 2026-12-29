@@ -140,7 +140,7 @@ describe("PA-05 Custodium MCP tools, capability adapter, and agent guidance", ()
     expect(shared.ok).toBe(true);
     const unlistedUrl = (shared.result as { links: { unlisted: string } }).links.unlisted;
 
-    const view = await renderer.inject({ method: "GET", url: new URL(unlistedUrl).pathname });
+    const view = await renderer.inject({ method: "GET", url: `${new URL(unlistedUrl).pathname}?frame=1` });
     expect(view.statusCode).toBe(200);
     expect(view.body).toContain("Zero-JS prototype");
 

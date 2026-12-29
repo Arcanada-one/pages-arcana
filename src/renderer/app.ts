@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import type { AppConfig } from "../config.js";
 import { quietNotFound } from "../logging.js";
 import { AuthArcanaVerifier } from "../auth/verifier.js";
@@ -14,14 +14,18 @@ import {
 import { PilotMetrics } from "../storage/metrics.js";
 import {
   CURATED_COMPONENT_STYLES,
+  FRAME_THEME_SCRIPT,
+  FRAME_THEME_SCRIPT_CSP_HASH,
   PLATFORM_THEME_SCRIPT,
   PLATFORM_THEME_SCRIPT_CSP_HASH,
+  PRINT_LINK_STYLES,
   THEME_SWITCHER_STYLES,
   escapeHtml
 } from "../sanitizer/components.js";
 import { sanitizeCss } from "../sanitizer/css-sanitizer.js";
 import { sanitizeHtml } from "../sanitizer/html-sanitizer.js";
 import { RenderCache } from "./cache.js";
+import { renderShell, SANDBOX_TOKENS, SHELL_CSP } from "./shell.js";
 import { isBotUserAgent } from "../analytics/bot-user-agent.js";
 import { extractMetaDescription, getDefaultOgImagePng } from "../sanitizer/og-image.js";
 import { BUILD_COMMIT, SERVICE_NAME, SERVICE_VERSION } from "../version.js";
@@ -93,32 +97,30 @@ function renderPlatformFooter(opts: PlatformFooterOptions): string {
   return `  <footer class="pa-platform-footer" role="contentinfo"><div class="pa-platform-footer-inner"><a href="${safeHome}" rel="noopener noreferrer" target="_blank">Pages Arcana</a><span class="pa-platform-footer-sep" aria-hidden="true">·</span><span>A project of the <a href="${safeEco}" rel="noopener noreferrer" target="_blank">Arcanada Laboratory (LAST)</a></span></div></footer>`;
 }
 
-function compileIsolatedDocument(
+function renderTitleTag(page: PageRecord): string {
+  return `<title>${escapeHtml(page.title)} — Pages Arcana</title>`;
+}
+
+/** Title, description and preview tags of a shared page. */
+function renderSharedHeadTags(
   page: PageRecord,
+  shortCode: string,
   assets: AssetRecord[],
-  mode: "unlisted" | "private",
-  footer: PlatformFooterOptions,
+  safeHtml: string,
   rendererOrigin: string
 ): string {
-  const resolver = buildAssetResolver(page, assets, mode);
-  const safeHtml = sanitizeHtml(page.html, resolver);
-  const safeCss = sanitizeCss(page.css, { scope: ".pa-user" });
   const safeTitle = escapeHtml(page.title);
-  const safeDesc = escapeHtml(extractMetaDescription(safeHtml.html, page.title));
-  const footerHtml = renderPlatformFooter(footer);
-
+  const safeDesc = escapeHtml(extractMetaDescription(safeHtml, page.title));
   const originClean = rendererOrigin.replace(/\/+$/, "");
-  let ogTags = "";
-  if (mode === "unlisted" && page.shortCode) {
-    const pageUrl = escapeHtml(`${originClean}/${page.shortCode}`);
-    const firstAsset = assets[0];
-    const ogImgUrl = firstAsset
-      ? escapeHtml(`${originClean}/a/${page.shortCode}/${page.revocationEpoch}/${firstAsset.id}`)
-      : escapeHtml(`${originClean}/og-default.png`);
-    const ogImgW = firstAsset ? firstAsset.width : 1200;
-    const ogImgH = firstAsset ? firstAsset.height : 630;
-    const ogImgMime = firstAsset ? firstAsset.mimeType : "image/png";
-    ogTags = `
+  const pageUrl = escapeHtml(`${originClean}/${shortCode}`);
+  const firstAsset = assets[0];
+  const ogImgUrl = firstAsset
+    ? escapeHtml(`${originClean}/a/${shortCode}/${page.revocationEpoch}/${firstAsset.id}`)
+    : escapeHtml(`${originClean}/og-default.png`);
+  const ogImgW = firstAsset ? firstAsset.width : 1200;
+  const ogImgH = firstAsset ? firstAsset.height : 630;
+  const ogImgMime = firstAsset ? firstAsset.mimeType : "image/png";
+  return `${renderTitleTag(page)}
   <meta name="description" content="${safeDesc}">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Pages Arcana">
@@ -133,7 +135,24 @@ function compileIsolatedDocument(
   <meta name="twitter:title" content="${safeTitle}">
   <meta name="twitter:description" content="${safeDesc}">
   <meta name="twitter:image" content="${ogImgUrl}">`;
-  }
+}
+
+/** The author's document. `framePath` is set for a shared page, which is shown inside the viewer shell. */
+function renderIsolatedDocument(opts: {
+  headTags: string;
+  safeHtml: string;
+  css: string;
+  footer: PlatformFooterOptions;
+  framePath: string | null;
+}): string {
+  const safeCss = sanitizeCss(opts.css, { scope: ".pa-user" });
+  const footerHtml = renderPlatformFooter(opts.footer);
+  const themeStyles = opts.framePath ? `${THEME_SWITCHER_STYLES}\n${PRINT_LINK_STYLES}` : THEME_SWITCHER_STYLES;
+  const themeScript = opts.framePath ? FRAME_THEME_SCRIPT : PLATFORM_THEME_SCRIPT;
+  const printLink = opts.framePath
+    ? `
+    <a class="pa-print-link" href="${opts.framePath}" target="_blank" rel="noopener noreferrer" title="Open the page on its own to print it">Print</a>`
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -142,31 +161,53 @@ function compileIsolatedDocument(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
-  <title>${safeTitle} — Pages Arcana</title>${ogTags}
+  ${opts.headTags}
   <style>
 ${CURATED_COMPONENT_STYLES}
   </style>
   ${safeCss.css ? `<style>\n${safeCss.css}\n  </style>` : ""}
   <style>
-${THEME_SWITCHER_STYLES}
+${themeStyles}
   </style>
 </head>
 <body>
   <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-light" checked>
   <input class="pa-theme-input" type="radio" name="pa-theme" id="pa-theme-dark">
-  <script>${PLATFORM_THEME_SCRIPT}</script>
-  <nav class="pa-theme-bar" aria-label="Color theme">
+  <script>${themeScript}</script>
+  <nav class="pa-theme-bar" aria-label="${opts.framePath ? "Page controls" : "Color theme"}">${printLink}
     <div class="pa-theme-switch" role="radiogroup" aria-label="Color theme">
       <label class="pa-theme-opt pa-theme-opt-light" for="pa-theme-light" title="Light theme">Light</label>
       <label class="pa-theme-opt pa-theme-opt-dark" for="pa-theme-dark" title="Dark theme">Dark</label>
     </div>
   </nav>
   <div class="pa-user-frame"><div class="pa-user"><div class="pa-root">
-${safeHtml.html}
+${opts.safeHtml}
   </div></div></div>
 ${footerHtml}
 </body>
 </html>`;
+}
+
+/** Both documents of a shared page: the viewer shell at /<code> and the author's page at /<code>?frame=1. */
+function compileSharedPage(
+  page: PageRecord,
+  shortCode: string,
+  assets: AssetRecord[],
+  footer: PlatformFooterOptions,
+  rendererOrigin: string
+): { shell: string; frame: string } {
+  const safeHtml = sanitizeHtml(page.html, buildAssetResolver(page, assets, "unlisted"), `/${shortCode}`).html;
+  const headTags = renderSharedHeadTags(page, shortCode, assets, safeHtml, rendererOrigin);
+  const framePath = `/${shortCode}?frame=1`;
+  return {
+    shell: renderShell({
+      safeTitle: escapeHtml(page.title),
+      headTags,
+      framePath,
+      frameUrl: escapeHtml(`${rendererOrigin}${framePath}`)
+    }),
+    frame: renderIsolatedDocument({ headTags, safeHtml, css: page.css, footer, framePath })
+  };
 }
 
 export function createRendererApp(deps: RendererAppDependencies): FastifyInstance {
@@ -197,15 +238,21 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
   // sandbox: opaque-origin (no allow-same-origin, no allow-forms); allow-scripts is strictly
   // pinned by SHA-256 hash to the single platform theme toggle script (zero user JS);
   // allow-popups lets the sanitizer's target="_blank" links open on a user click.
-  app.addHook("onSend", async (_request, reply, payload) => {
+  const isolatedCsp = (scriptHash: string, frameAncestors: "'none'" | "'self'"): string =>
+    `default-src 'none'; script-src '${scriptHash}'; style-src 'unsafe-inline'; img-src ${rendererOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors ${frameAncestors}; object-src 'none'; sandbox ${SANDBOX_TOKENS}`;
+  const defaultCsp = isolatedCsp(PLATFORM_THEME_SCRIPT_CSP_HASH, "'none'");
+  const frameCsp = isolatedCsp(FRAME_THEME_SCRIPT_CSP_HASH, "'self'");
+
+  // The two documents of a shared page are the only exceptions, and only when the route answers 200 with one of them.
+  const sharedDocument = new WeakMap<FastifyRequest, "shell" | "frame">();
+
+  app.addHook("onSend", async (request, reply, payload) => {
+    const kind = reply.statusCode === 200 ? sharedDocument.get(request) : undefined;
     reply.removeHeader("set-cookie");
-    reply.header(
-      "Content-Security-Policy",
-      `default-src 'none'; script-src '${PLATFORM_THEME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; img-src ${rendererOrigin}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox`
-    );
+    reply.header("Content-Security-Policy", kind === "shell" ? SHELL_CSP : kind === "frame" ? frameCsp : defaultCsp);
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("Referrer-Policy", "no-referrer");
-    reply.header("X-Frame-Options", "DENY");
+    reply.header("X-Frame-Options", kind === "frame" ? "SAMEORIGIN" : "DENY");
     reply.header("X-Robots-Tag", "noindex, nofollow");
     reply.header("Cross-Origin-Opener-Policy", "same-origin");
     if (!reply.getHeader("cross-origin-resource-policy")) {
@@ -273,7 +320,8 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     return reply.code(302).redirect(config.declineRedirectUrl);
   });
 
-  // Canonical unlisted shared page view: GET /:shortCode (8-char base62)
+  // Canonical unlisted shared page view: GET /:shortCode (8-char base62) is the viewer shell,
+  // GET /:shortCode?frame=1 the author's document inside it.
   app.get<{ Params: { shortCode: string } }>("/:shortCode", async (request, reply) => {
     const start = performance.now();
     const { shortCode } = request.params;
@@ -292,31 +340,41 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
       return reply.code(404).send("Page not found, revoked, or expired.");
     }
 
-    const cacheKey = cache.makeKey(page.id, page.revocationEpoch, page.revision, "unlisted");
+    // Only these two spellings are documents. Any other query goes to the shared address, so there is no third
+    // address that an edge cache could keep after a revocation.
+    const kind = request.url === `/${shortCode}` ? "shell" : request.url === `/${shortCode}?frame=1` ? "frame" : null;
+    if (!kind) {
+      reply.header("Cache-Control", "no-store");
+      return reply.code(302).redirect(`/${shortCode}`);
+    }
+
+    const cacheKey = cache.makeKey(page.id, page.revocationEpoch, page.revision, kind);
     let cached = cache.get(cacheKey);
     if (cached) {
       metrics.inc("render_cache_hits");
     } else {
       metrics.inc("render_cache_misses");
       const assets = store.listAssetsForPage(page.id);
-      const html = compileIsolatedDocument(page, assets, "unlisted", resolveFooterOptions(page.ownerSub), rendererOrigin);
-      const etag = `"${crypto.createHash("sha256").update(html).digest("hex").slice(0, 24)}"`;
-      cached = {
+      const documents = compileSharedPage(page, shortCode, assets, resolveFooterOptions(page.ownerSub), rendererOrigin);
+      const entry = (html: string) => ({
         pageId: page.id,
         revocationEpoch: page.revocationEpoch,
         revision: page.revision,
-        etag,
+        etag: `"${crypto.createHash("sha256").update(html).digest("hex").slice(0, 24)}"`,
         html,
         createdAt: Date.now()
-      };
-      cache.set(cacheKey, cached);
+      });
+      for (const name of ["shell", "frame"] as const) {
+        cache.set(cache.makeKey(page.id, page.revocationEpoch, page.revision, name), entry(documents[name]));
+      }
+      cached = entry(documents[kind]);
     }
 
     metrics.observeRenderLatency(performance.now() - start);
     const userAgent = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"] : "";
     // First-party counter only: the link is a secret and there is no consent signal here,
-    // so page views are never reported to a third party.
-    if (!isBotUserAgent(userAgent)) {
+    // so page views are never reported to a third party. The shell is the visit; its frame is not counted again.
+    if (kind === "shell" && !isBotUserAgent(userAgent)) {
       store.incrementViewCount(page.id);
     }
     reply.header("ETag", cached.etag);
@@ -324,6 +382,7 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     reply.header("X-Cache-Tag", `page:${page.id}:epoch:${page.revocationEpoch}`);
     reply.header("Cache-Control", "public, max-age=30, must-revalidate");
     reply.type("text/html; charset=utf-8");
+    sharedDocument.set(request, kind);
     return cached.html;
   });
 
@@ -425,7 +484,13 @@ export function createRendererApp(deps: RendererAppDependencies): FastifyInstanc
     }
 
     const assets = store.listAssetsForPage(page.id);
-    const html = compileIsolatedDocument(page, assets, "private", resolveFooterOptions(page.ownerSub), rendererOrigin);
+    const html = renderIsolatedDocument({
+      headTags: renderTitleTag(page),
+      safeHtml: sanitizeHtml(page.html, buildAssetResolver(page, assets, "private")).html,
+      css: page.css,
+      footer: resolveFooterOptions(page.ownerSub),
+      framePath: null
+    });
     metrics.observeRenderLatency(performance.now() - start);
     reply.header("Cache-Control", "private, no-store, max-age=0, must-revalidate");
     reply.header("Vary", "Authorization");

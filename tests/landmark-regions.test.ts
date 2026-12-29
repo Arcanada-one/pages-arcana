@@ -257,7 +257,7 @@ describe("Landmark region uniqueness across rendered HTML pages", () => {
 
     const unlistedRes = await renderer.inject({
       method: "GET",
-      url: new URL(shared.links.unlisted).pathname
+      url: `${new URL(shared.links.unlisted).pathname}?frame=1`
     });
     expect(unlistedRes.statusCode).toBe(200);
     expect(auditRegions(unlistedRes.body).violations).toEqual([]);

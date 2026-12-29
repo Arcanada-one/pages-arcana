@@ -94,16 +94,18 @@ describe("PA-16..PA-20: dark-mode Fz7qsK0k fixes, 2-state theme, mandatory/paid 
       })
     ).json();
 
-    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    const res = await renderer.inject({ method: "GET", url: `/${shared.shortCode}?frame=1` });
     expect(res.statusCode).toBe(200);
     // Only Light and Dark radios exist (no Auto)
     expect(res.body).toContain('id="pa-theme-light"');
     expect(res.body).toContain('id="pa-theme-dark"');
     expect(res.body).not.toContain('id="pa-theme-auto"');
-    // Platform theme script initializes from prefers-color-scheme and persists to localStorage
-    expect(res.body).toContain("pages_arcana_theme");
+    // Opened on its own the document follows prefers-color-scheme; the viewer shell persists the choice to localStorage
     expect(res.body).toContain("prefers-color-scheme: dark");
-    expect(res.body).toContain("localStorage.setItem");
+    const shell = await renderer.inject({ method: "GET", url: `/${shared.shortCode}` });
+    expect(shell.body).toContain("pages_arcana_theme");
+    expect(shell.body).toContain("prefers-color-scheme: dark");
+    expect(shell.body).toContain("localStorage.setItem");
     // Dark-mode overrides cover p/li/h* and Fz7qsK0k callout/table highlight classes
     expect(res.body).toContain(".take, .ask,");
     expect(res.body).toContain("tr.marked,");
@@ -142,7 +144,7 @@ describe("PA-16..PA-20: dark-mode Fz7qsK0k fixes, 2-state theme, mandatory/paid 
         payload: { visibility: "unlisted" }
       })
     ).json();
-    const freeHtml = (await renderer.inject({ method: "GET", url: `/${freeShared.shortCode}` })).body;
+    const freeHtml = (await renderer.inject({ method: "GET", url: `/${freeShared.shortCode}?frame=1` })).body;
     expect(freeHtml).toContain('<footer class="pa-platform-footer"');
     expect(freeHtml).toContain('href="https://arcanada.page/"');
     expect(freeHtml).toContain('href="https://arcanada.ai/"');
@@ -165,7 +167,7 @@ describe("PA-16..PA-20: dark-mode Fz7qsK0k fixes, 2-state theme, mandatory/paid 
         payload: { visibility: "unlisted" }
       })
     ).json();
-    const paidDefaultHtml = (await renderer.inject({ method: "GET", url: `/${paidShared.shortCode}` })).body;
+    const paidDefaultHtml = (await renderer.inject({ method: "GET", url: `/${paidShared.shortCode}?frame=1` })).body;
     expect(paidDefaultHtml).toContain('href="https://arcanada.ai/"');
 
     // Paid user sets custom footer (HTML escaped)
@@ -178,7 +180,7 @@ describe("PA-16..PA-20: dark-mode Fz7qsK0k fixes, 2-state theme, mandatory/paid 
     expect(setCustom.statusCode).toBe(200);
     expect(setCustom.json().customFooterText).toBe("Acme Reports <2026>");
 
-    const paidCustomHtml = (await renderer.inject({ method: "GET", url: `/${paidShared.shortCode}` })).body;
+    const paidCustomHtml = (await renderer.inject({ method: "GET", url: `/${paidShared.shortCode}?frame=1` })).body;
     expect(paidCustomHtml).toContain("Acme Reports &lt;2026&gt;");
     expect(paidCustomHtml).toContain('href="https://acme.example/"');
     expect(paidCustomHtml).not.toContain('href="https://arcanada.ai/"');

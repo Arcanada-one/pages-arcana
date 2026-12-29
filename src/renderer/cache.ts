@@ -14,7 +14,7 @@ export class RenderCache implements CachePurgeNotifier {
 
   constructor(private readonly maxEntries = 500) {}
 
-  makeKey(pageId: string, revocationEpoch: number, revision: number, mode: "unlisted" | "private"): string {
+  makeKey(pageId: string, revocationEpoch: number, revision: number, mode: "shell" | "frame"): string {
     return `${mode}:${pageId}:e${revocationEpoch}:r${revision}`;
   }
 

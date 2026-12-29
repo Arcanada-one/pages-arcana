@@ -412,7 +412,8 @@ export function createApiApp(deps: ApiAppDependencies): FastifyInstance {
     const renderer = config.rendererOrigin.replace(/\/+$/, "");
     const urls: string[] = [];
     if (page.shortCode) {
-      urls.push(`${renderer}/${page.shortCode}`);
+      // The shared address and the framed document are two addresses at the edge.
+      urls.push(`${renderer}/${page.shortCode}`, `${renderer}/${page.shortCode}?frame=1`);
       for (const a of assets) {
         urls.push(`${renderer}/a/${page.shortCode}/${page.revocationEpoch}/${a.id}`);
       }

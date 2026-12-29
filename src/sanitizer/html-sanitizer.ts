@@ -142,10 +142,10 @@ export interface SanitizedHtmlResult {
   strippedAttributes: number;
 }
 
-function sanitizeHref(raw: string): string | null {
+function sanitizeHref(raw: string, fragmentBase: string): string | null {
   const trimmed = raw.replace(/[\u0000-\u0020\u007f]/g, "").trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith("#")) return trimmed;
+  if (trimmed.startsWith("#")) return `${fragmentBase}${trimmed}`;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "mailto:") {
@@ -167,7 +167,9 @@ function isTextNode(node: Node): node is TextNode {
 
 export function sanitizeHtml(
   rawHtml: string,
-  assetResolver: AssetUrlResolver
+  assetResolver: AssetUrlResolver,
+  /** Path put in front of `#place` links, so that they open the shared address and not the frame address. */
+  fragmentBase = ""
 ): SanitizedHtmlResult {
   const fragment = parseFragment(rawHtml);
   let strippedElements = 0;
@@ -224,7 +226,7 @@ export function sanitizeHtml(
       }
 
       if (tag === "a" && name === "href") {
-        const safe = sanitizeHref(a.value);
+        const safe = sanitizeHref(a.value, fragmentBase);
         if (safe) {
           safeAttrs.push(`href="${escapeHtml(safe)}"`);
         } else {
